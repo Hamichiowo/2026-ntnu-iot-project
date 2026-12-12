@@ -63,6 +63,7 @@ export interface Clip {
   dividers: Divider[];  // divider resistor settings for showing the resistance in ohms (oldest first)
   scales: Scale[];      // HX711 calibrations for showing the weight in grams (oldest first)
   clipWeightG: number | null;  // the clip's own weight, added to a dry weight typed in by hand
+  pendingHangAt: number | null;  // a hang seen but not confirmed wet or dry yet (its first 40 minutes): 確認中
 }
 
 const MIN = 60000;
@@ -86,7 +87,7 @@ const msOrNull = (value: string | null | undefined) => (value ? new Date(value).
 const toClip = (c: any): Clip => ({
   id: c.id, name: c.name, topic: c.topic, demo: c.is_demo, predictMethod: c.predict_method, airboxId: c.airbox_id,
   deviceId: c.device_id ?? null, online: !!c.online, latest: c.latest ?? null, dividers: c.dividers ?? [], scales: c.scales ?? [],
-  clipWeightG: c.clip_weight_g ?? null,
+  clipWeightG: c.clip_weight_g ?? null, pendingHangAt: c.pending_hang_at ? Date.parse(c.pending_hang_at) : null,
 });
 const toGarment = (g: any): Garment => ({
   id: g.id, name: g.name, style: g.style, color: g.color, material: g.material, demo: g.is_demo, dryCount: g.dry_count ?? 0,

@@ -3,7 +3,7 @@
     <div class="inner">
       <div class="page-head">
         <h1>開始晾衣</h1>
-        <router-link to="/" class="ui-btn ui-btn--ghost">取消</router-link>
+        <router-link to="/overview" class="ui-btn ui-btn--ghost">取消</router-link>
       </div>
 
       <ol aria-label="步驟" class="steps">
@@ -202,7 +202,7 @@ async function start() {
   const demo = clip.value?.demo ? { seed: demoSeed.value, elapsed_min: Math.min(demoElapsed.value, 7 * 1440) } : undefined;
   const session = await mock.startSession(clipId.value, target, demo);
   starting.value = false;
-  if (session) void router.push('/');
+  if (session) void router.push('/overview');
 }
 </script>
 

@@ -258,6 +258,19 @@ export function findAutoStart(buckets: Bucket[], notBefore: number): StepEvent |
   return stepEvents(buckets).find((e) => e.complete && e.kind === 'wet' && e.time > notBefore) ?? null;
 }
 
+// Idle clip: something heavy was hung after `notBefore` (ms) but the 40 minutes that tell wet from dry
+// have not passed yet (the first such step: it is the hang, later ones are the clothes settling), or null.
+// A hang taken off again (later steps bring the weight back to within HANG_JUMP of where it was before;
+// a smaller drop is the clothes being moved or wrung) is no longer pending. Shown as 確認中 on the home page.
+export function findPendingHang(buckets: Bucket[], notBefore: number): StepEvent | null {
+  const events = stepEvents(buckets).filter((e) => e.time > notBefore);
+  const takenOff = (i: number) => {
+    let added = events[i].jump;
+    return events.slice(i + 1).some((later) => (added += later.jump) < HANG_JUMP);
+  };
+  return events.find((e, i) => !e.complete && e.jump > 0 && !takenOff(i)) ?? null;
+}
+
 export interface ActiveSession { started_at: number; stage1_at: number | null; stage2_at: number | null }
 export interface ActiveVerdict {
   mode: DryMode;

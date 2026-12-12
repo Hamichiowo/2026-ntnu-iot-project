@@ -60,6 +60,7 @@ ESP32 智慧衣夾 → MQTT → 後端加上收到時間 → PostgreSQL → 網�
   - 沒在晾：確認掛上濕衣服（掛上後 40 分鐘）就建立晾衣，開始時間回推到掛上那一分鐘，`garment_id`、`predicted_min` 是 `NULL`（**未指定衣物**，只有實體衣夾的晾衣可以）；`clips.auto_last_event_at` 記下處理過的掛上，刪掉的晾衣不會再被建回來。選衣物走原本的 `PATCH /sessions/:id/garment`（會補上起始估計）。
   - 晾衣中：第 1／2 階段第一次成立時寫 `drying_sessions.stage1_at`／`stage2_at`；收下或換掛下一件濕衣服時自動結束（過了第 1 階段是 `dry`，否則 `early`）。
   - 通知存在 `drying_notices`（`auto_start`、`stage1`、`stage2`、`auto_end`，每場每種一則）：`GET /notices?unread=1`（新的在前，最多 50）、`POST /notices/:id/read`、`POST /notices/read-all`。總覽的提醒列把未讀通知排在最前面。
+  - 確認中：掛上後還沒滿 40 分鐘（還不知道是濕是乾）時，`clips.pending_hang_at` 記下掛上的時間（`findPendingHang`），`GET /clips` 每支衣夾都有這個欄位，首頁顯示「已開始記錄・確認中」；確認了（建立晾衣或判斷是乾衣服）、40 分鐘內又拿走（重量回到掛上前 `HANG_JUMP` 以內）或衣夾正在晾衣時清成 `NULL`，改了會送 `drying_changed`（`entity: 'clip'`）。欄位由 `ensureDetectionSchema()` 建立（migration 017）。
   - 只判斷有重量校正（`clip_scales`）的實體衣夾。改門檻要 `dryDetection.ts` 和 `clothes_predict/scripts/dry_detection.py` 一起改，`app/tests/dryDetection.test.ts` 用 `clothes_predict/data` 的 10 場資料比對兩邊的觸發時間。表由 `ensureDetectionSchema()` 建立（migration 016）。
 - 起始估計（`prediction.ts`）：這件衣物過去 `dry` 紀錄的平均，沒有紀錄用材質預設值 `BASE_MINUTES`（要和 `web/src/constants/garments.ts` 一致）。開始晾衣時存成 `predicted_min`，也是即時預測的後備。
 - 即時預測（`livePrediction.ts`，詳見 `docs/PREDICTION.md`）：
@@ -156,6 +157,7 @@ make smoke       # 整合測試，需要 tools/config.json，會寫入測試資�
 - **`composables/useClothesMock.ts`**：頁面讀資料的入口（`state.garments/sessions/records` 等），底下是 `useDrying.ts`。只有「不是紀錄」的示範內容留在前端：示範衣夾的外觀（晶片、IP、訊號、故障）、示範天氣、示範剩餘水分曲線、各感測法的示範誤差。
 - **真假依衣夾分**：衣夾-01 只能晾真的衣物，示範衣夾只能晾示範衣物（開始晾衣、更換衣物都照這個過濾）。實體衣夾的預計乾燥時間和剩餘水分用 `live`（沒有即時預測時是起始估計、剩餘水分 `NONE`，剛開始顯示「收集資料中」）；示範天氣的下雨提醒只套用在示範的晾衣。
 - **示範資料開關**：設定頁的「示範資料」（存在伺服器的 `demo_data`，所有瀏覽器一樣；伺服器存好才切換，失敗會顯示錯誤）。開啟時真的和示範的混在一起顯示並加標籤；關閉時只有真的。
+- **首頁與開發者模式**：`/` 是 `views/HomeView.vue`，所有人看到的唯一一頁（手機寬一欄，桌機置中）。一個時刻只放大一件事：沒晾衣服 → 今天適不適合曬（顏文字照戶外的 VPD，`utils/dryingDay.ts`）與接下來 5 段預報；確認中 → 已開始記錄、預計乾燥時間與「最早／最晚」（還沒有預測也不知道是什麼衣物，只能用過去紀錄晾了多久的 20／50／80 百分位，所以範圍較寬；紀錄不到 3 筆就只說已開始記錄）；晾衣中 → 預計乾燥時間與「最早／最晚」（有預測或起始估計時：過去 `dry` 紀錄「實際 ÷ 起始估計」的 20／80 百分位套在剩下的時間上，越接近乾範圍越窄，`errorRatios`／`etaRange`；都沒有時用過去紀錄晾了多久的 20／50／80 百分位；紀錄不到 3 筆就不顯示範圍）；乾了 → 衣服曬乾了、可以收衣服了，今天還會下雨就提醒「幾點前記得收進來」。多雲／陰天的天氣卡用一片烏雲表示。下雨不分室內室外一律考慮：雨會在最晚乾燥時間前來顯示黃色「幾點前記得收進來」，今天晚點才下雨顯示灰色，今天不下雨就顯示現在的天氣；三種都附戶外溫濕度（降雨機率 ≥ 50% 算可能下雨，`components/home/WeatherCard.vue`）。手機上白色底一路到畫面底部。插圖 `components/home/HomeSky.vue` 照時段與天氣畫天空。設定頁的「開發者模式」（`composables/useDevMode.ts`，存在 localStorage `clothes_dev_mode`）打開後導覽列才出現其他頁面，首頁也才顯示示範資料；沒開時 `router` 把 `/`、`/settings`、`/login` 以外的頁面導回首頁，設定頁只顯示開發者模式和氣象測站。手動開始晾衣（`/start`）在 `/overview` 總覽裡。
 - **總覽版面規則**（`views/OverviewView.vue`）：
   - 桌機（寬 ≥ 901px、高 ≥ 600px）「往下查看更多」以上固定在一個畫面內；字級、間距用 `clamp(rem, vh, rem)` 隨高度縮放，太高的面板在右欄內捲動。
   - **切換衣物時版面不能跳**：每一格固定單行、固定行高；沒資料時用同樣大小顯示 `NONE`／`無數據`，不要換成不同字級的說明文字，空的提示行也要保留位置。新增欄位時照這個做。
@@ -163,7 +165,7 @@ make smoke       # 整合測試，需要 tools/config.json，會寫入測試資�
   - 空氣盒子超過 1 小時沒更新顯示「無數據」；衣服輪播到頭就停，不會繞回另一邊。
 - **衣物管理**：導覽列「衣物管理」包含 `/garments*` 和 `/sessions*`。衣物的名稱、樣式、顏色、材質只在衣物詳細頁編輯（總覽的「編輯衣物」會跳過去）；晾衣中的衣物改了樣式或材質，存好後用 `swapGarment` 重算這次的預測。紀錄頁的曲線用 `components/clothes/RawCharts.vue`、拖曳選取用 `composables/useRangeSelect.ts`（衣夾詳細頁也用同一份），資料用 `useClothesData.ts` 的 `fetchRawHistory`／`downloadRawCsv`，不碰衣夾詳細頁共用的範圍。原始資料只來自實際衣夾，示範紀錄沒有曲線，顯示說明。
 - **字級一律用 rem**，不要寫死 px（Chart.js 的 canvas 字和 SVG 的 `font-size` 屬性例外）。
-- 頁面：`/` 總覽、`/start` 開始晾衣、`/devices` 設備狀況（含空氣盒子清單）、`/clips/:id` 衣夾詳細、`/garments` 衣物管理（新增、刪除）、`/garments/:id` 衣物詳細（樣式設定、這件的紀錄）、`/sessions` 全部晾衣紀錄、`/sessions/:id` 單筆紀錄（感測曲線、CSV、改衣物、刪除）、`/sessions/:id/time` 修改紀錄時間（在曲線上拖曳，圖表最長 2 天）、`/weather` 戶外天氣、`/devices/:id` 空氣盒子詳細、`/history` 空氣歷史、`/settings`。`/air` 轉址到 `/devices`，`/login` 是登入頁。
+- 頁面：`/` 首頁（所有人）；以下要開發者模式：`/overview` 總覽、`/start` 開始晾衣、`/devices` 設備狀況（含空氣盒子清單）、`/clips/:id` 衣夾詳細、`/garments` 衣物管理（新增、刪除）、`/garments/:id` 衣物詳細（樣式設定、這件的紀錄）、`/sessions` 全部晾衣紀錄、`/sessions/:id` 單筆紀錄（感測曲線、CSV、改衣物、刪除）、`/sessions/:id/time` 修改紀錄時間（在曲線上拖曳，圖表最長 2 天）、`/weather` 戶外天氣、`/devices/:id` 空氣盒子詳細、`/history` 空氣歷史、`/settings`。`/air` 轉址到 `/devices`，`/login` 是登入頁。
 - **登入**：除了 `/login` 以外的頁面都要登入。`router/index.ts` 的 `beforeEach` 先用 `composables/useAuth.ts` 的 `checkSession()`（`GET /api/v1/auth/me`）確認，沒登入就導到 `/login?redirect=…`（`views/LoginView.vue`，登入後回到原本的頁面）；導覽列有登出。帳號密碼用 `scripts/setup.sh admin` 設定，後端在 `routes/auth.route.ts`、`middleware/auth.ts`。
 
 ## 容易踩的坑

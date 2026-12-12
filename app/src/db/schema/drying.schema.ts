@@ -184,6 +184,8 @@ export async function ensureCalibrationSchema(): Promise<void> {
 //   - stage1_at / stage2_at: when "almost dry" / "dry through" first held.
 //   - clips.auto_last_event_at: the hang the detection last acted on, so a session someone deletes
 //     is not created again from the same hang.
+//   - clips.pending_hang_at: a hang seen but not yet confirmed wet or dry (its first 40 minutes),
+//     shown as 確認中 on the overview (migration 017).
 //   - drying_notices: what the overview shows after login; read_at NULL = unread (one login, so
 //     read state is shared). At most one notice of each kind per session.
 export async function ensureDetectionSchema(): Promise<void> {
@@ -195,6 +197,7 @@ export async function ensureDetectionSchema(): Promise<void> {
   await sql`ALTER TABLE drying_sessions ADD COLUMN IF NOT EXISTS stage1_at TIMESTAMPTZ`;
   await sql`ALTER TABLE drying_sessions ADD COLUMN IF NOT EXISTS stage2_at TIMESTAMPTZ`;
   await sql`ALTER TABLE clips ADD COLUMN IF NOT EXISTS auto_last_event_at TIMESTAMPTZ`;
+  await sql`ALTER TABLE clips ADD COLUMN IF NOT EXISTS pending_hang_at TIMESTAMPTZ`;
   await sql`
     CREATE TABLE IF NOT EXISTS drying_notices (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

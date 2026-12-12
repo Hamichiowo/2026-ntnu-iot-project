@@ -65,12 +65,13 @@ export async function clipAirboxSetting(clipId: string): Promise<string | null> 
 export type ClipRow = {
   id: string; name: string; device_id: string | null; airbox_id: string | null; predict_method: string;
   clip_weight_g: number | string | null; is_demo: boolean; created_at: Date; updated_at: Date; last_id: string | null;
+  pending_hang_at: Date | null;
 };
 export type LastReading = { id: string; timestamp: Date; hx711_raw: number | null; ads1115_raw: number | null; touch_raw: number | null };
 
 export async function listClipRows(includeDemo: boolean): Promise<ClipRow[]> {
   return requireSql('drying')`
-    SELECT c.id, c.name, c.device_id, c.airbox_id, c.predict_method, c.clip_weight_g, c.is_demo, c.created_at, c.updated_at,
+    SELECT c.id, c.name, c.device_id, c.airbox_id, c.predict_method, c.clip_weight_g, c.is_demo, c.created_at, c.updated_at, c.pending_hang_at,
       (SELECT r.id FROM clothes_raw r WHERE r.clip_id = c.id ORDER BY r.timestamp DESC, r.id DESC LIMIT 1) AS last_id
     FROM clips c WHERE ${includeDemo} OR NOT c.is_demo ORDER BY c.is_demo, lower(c.name)`;
 }

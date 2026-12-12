@@ -1,11 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { checkSession, useAuth } from '../composables/useAuth';
+import { OPEN_ROUTES, useDevMode } from '../composables/useDevMode';
 
 // Every page is its own chunk, loaded when first visited (Chart.js only comes with the pages that draw charts).
 const routes = [
   { path: '/login', name: 'Login', component: () => import('../views/LoginView.vue'), meta: { public: true } },
+  // 首頁（所有人）；其他頁面要開啟開發者模式（useDevMode.ts）
+  { path: '/', name: 'Home', component: () => import('../views/HomeView.vue') },
   // 智慧衣夾
-  { path: '/', name: 'Overview', component: () => import('../views/OverviewView.vue') },
+  { path: '/overview', name: 'Overview', component: () => import('../views/OverviewView.vue') },
   { path: '/start', name: 'StartFlow', component: () => import('../views/StartFlowView.vue') },
   { path: '/devices', name: 'Devices', component: () => import('../views/DevicesView.vue') },
   { path: '/clips/:id', name: 'ClipDetail', component: () => import('../views/ClipDetailView.vue') },
@@ -38,5 +41,6 @@ router.beforeEach(async (to) => {
     return true;
   }
   if (!authenticated.value) return { name: 'Login', query: { redirect: to.fullPath } };
+  if (!useDevMode().devMode.value && !OPEN_ROUTES.has(String(to.name))) return { name: 'Home' };
   return true;
 });

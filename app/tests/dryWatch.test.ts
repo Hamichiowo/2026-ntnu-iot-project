@@ -10,11 +10,12 @@ type Row = { id: string; started_at: Date; ended_at: Date | null; outcome: 'dry'
 
 function memoryStore(rows: RawReading[], clip: Partial<ClipInfo> = {}) {
   const info: ClipInfo = {
-    is_demo: false, auto_last_event_at: null, dividers: [OLD_DIVIDER, NEW_DIVIDER],
+    is_demo: false, auto_last_event_at: null, pending_hang_at: null, dividers: [OLD_DIVIDER, NEW_DIVIDER],
     scales: [{ since: '2026-01-01T00:00:00Z', tare_count: TARE, counts_per_gram: CPG }], ...clip,
   };
   const sessions: Row[] = [];
   const notices: { session: string; kind: string }[] = [];
+  const pendingLog: (Date | null)[] = [];
   let next = 1;
   const store: DryStore = {
     clip: async () => info,
@@ -33,6 +34,7 @@ function memoryStore(rows: RawReading[], clip: Partial<ClipInfo> = {}) {
         return id;
       },
       setAutoEvent: async (at) => { info.auto_last_event_at = at; },
+      setPendingHang: async (at) => { info.pending_hang_at = at; pendingLog.push(at); },
       notice: async (session, kind) => {
         if (notices.some((n) => n.session === session && n.kind === kind)) return false;
         notices.push({ session, kind });
@@ -40,7 +42,7 @@ function memoryStore(rows: RawReading[], clip: Partial<ClipInfo> = {}) {
       },
     }),
   };
-  return { store, sessions, notices, info };
+  return { store, sessions, notices, info, pendingLog };
 }
 
 // Checks every `step` minutes from `from` to `to`, with only the readings up to each check visible.
@@ -89,6 +91,16 @@ describe('Dry watch over a recorded day', () => {
     expect((await replay('clothes_rag_drying_20261114.csv', '2026-11-14 02:10', '2026-11-14 02:30', 10, { auto_last_event_at: hang })).sessions).toEqual([]);
     const ended = [{ id: 'r', started_at: new Date(taipei('2026-11-14 01:00')), ended_at: new Date(taipei('2026-11-14 02:00')), outcome: 'early' as const, actual_min: null, stage1_at: null, stage2_at: null }];
     expect((await replay('clothes_rag_drying_20261114.csv', '2026-11-14 02:10', '2026-11-14 02:30', 10, {}, ended)).sessions).toHaveLength(1);
+  });
+
+  it('shows the hang as pending (確認中) until it is confirmed, then clears it', async () => {
+    const early = await replay('clothes_rag_drying_20261114.csv', '2026-11-14 01:20', '2026-11-14 01:50', 5);
+    expect(early.sessions).toEqual([]);
+    expect(early.info.pending_hang_at).toEqual(new Date(taipei('2026-11-14 01:21')));
+    const later = await replay('clothes_rag_drying_20261114.csv', '2026-11-14 01:20', '2026-11-14 02:30', 5);
+    expect(later.sessions).toHaveLength(1);
+    expect(later.info.pending_hang_at).toBeNull();
+    expect(later.pendingLog).toEqual([new Date(taipei('2026-11-14 01:21')), null]);
   });
 
   it('leaves demo clips and clips without a weight calibration alone', async () => {

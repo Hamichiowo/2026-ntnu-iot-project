@@ -6,7 +6,7 @@
 // and must be refreshed here whenever a threshold changes on both sides.
 import { describe, expect, it } from 'bun:test';
 import {
-  type Bucket, type RawReading, countToOhmUnclipped, dryStages, evaluateActive, findAutoStart, minuteBuckets,
+  type Bucket, type RawReading, countToOhmUnclipped, dryStages, evaluateActive, findAutoStart, findPendingHang, minuteBuckets,
   rollingSlope, smooth, stepEvents, theilSen,
 } from '../src/services/clothes/dryDetection';
 import { CPG, NEW_DIVIDER as NEW, OLD_DIVIDER as OLD, TARE, minuteLabel, readings, taipei } from './recorded';
@@ -91,6 +91,30 @@ describe('Hang and removal steps match detect_sessions.py', () => {
       });
     });
   }
+});
+
+describe('確認中 (a hang not confirmed yet)', () => {
+  const M = 60_000;
+  // 30 empty minutes, then the given weight per minute.
+  const buckets = (minutes: number, after: (i: number) => number): Bucket[] =>
+    [...Array(30).fill(0), ...Array.from({ length: minutes }, (_, i) => after(i))]
+      .map((w, i) => ({ time: i * M, w: w + (i % 2) * 0.3, ohm: NaN, touch: NaN }));
+  const wet = (i: number) => 300 - (i * 20) / 60;
+  it('is pending a few minutes after the hang, until the 40 minutes decide', () => {
+    expect(findPendingHang(buckets(4, wet), -1)).toBeNull();
+    expect(findPendingHang(buckets(10, wet), -1)).not.toBeNull();
+    expect(findPendingHang(buckets(45, () => 300), -1)).toBeNull();     // dry clothes: decided, nothing to confirm
+  });
+  it('is no longer pending once the clothes are taken off again', () => {
+    expect(findPendingHang(buckets(20, wet), -1)).not.toBeNull();
+    expect(findPendingHang(buckets(30, (i) => (i < 20 ? wet(i) : 0)), -1)).toBeNull();
+    expect(findPendingHang(buckets(30, (i) => (i < 20 ? 300 : 0)), -1)).toBeNull();
+    // moved or wrung: lighter, but still well above the empty clip
+    expect(findPendingHang(buckets(30, (i) => (i < 20 ? wet(i) : 200)), -1)).not.toBeNull();
+  });
+  it('is pending again for the next hang after a removal', () => {
+    expect(findPendingHang(buckets(45, (i) => (i < 15 ? 300 : i < 30 ? 0 : 250)), -1)?.time).toBeGreaterThan(45 * M);
+  });
 });
 
 describe('Numeric helpers', () => {

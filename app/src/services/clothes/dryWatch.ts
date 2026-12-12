@@ -1,6 +1,8 @@
 // Runs the dryness detection (dryDetection.ts, docs/DRY-DETECTION.md) on every stored clip reading:
 //   - no session on the clip: a confirmed wet hang starts one, back-dated to the hang, with no garment
 //     (未指定衣物) and a notice asking which garment it is;
+//   - no session yet, but a hang whose 40 minutes have not passed: clips.pending_hang_at (確認中),
+//     cleared once the hang is confirmed either way or a session is drying;
 //   - a session drying: records stage 1 / stage 2 the first time they hold (with a notice each) and
 //     ends it when the clothes are taken down or the next wet clothes are hung ('dry' once stage 1
 //     was reached, else 'early').
@@ -16,7 +18,7 @@ import { minuteReadings } from '../../db/repositories/clothes-raw.repo';
 import { insertNotice, type NoticeKind } from '../../db/repositories/notices.repo';
 import * as sessions from '../../db/repositories/sessions.repo';
 import {
-  HX711_FAIL_BELOW, SWAP_GRACE_MIN, countToOhmUnclipped, evaluateActive, findAutoStart, minuteBuckets, type RawReading,
+  HX711_FAIL_BELOW, SWAP_GRACE_MIN, countToOhmUnclipped, evaluateActive, findAutoStart, findPendingHang, minuteBuckets, type RawReading,
 } from './dryDetection';
 import { dividerAt, type Divider } from './resistance';
 import { countToGram, scaleAt, type Scale } from './weight';
@@ -29,7 +31,7 @@ export const IDLE_LOOKBACK_MS = 3 * HOUR;
 // Sessions running longer than this are not judged any more (nothing dries for three days).
 export const MAX_SESSION_MS = 72 * HOUR;
 
-export interface ClipInfo { is_demo: boolean; auto_last_event_at: Date | null; scales: Scale[]; dividers: Divider[] }
+export interface ClipInfo { is_demo: boolean; auto_last_event_at: Date | null; pending_hang_at: Date | null; scales: Scale[]; dividers: Divider[] }
 
 // What one check may read and write, all inside one transaction.
 export interface DryTx {
@@ -40,6 +42,7 @@ export interface DryTx {
   endSession(id: string, endedAt: Date, outcome: 'dry' | 'early', actualMin: number | null): Promise<void>;
   startSession(startedAt: Date): Promise<string>;
   setAutoEvent(at: Date): Promise<void>;
+  setPendingHang(at: Date | null): Promise<void>;
   notice(sessionId: string, kind: NoticeKind): Promise<boolean>;
 }
 
@@ -48,11 +51,12 @@ export interface DryStore {
   transaction<T>(clipId: string, work: (tx: DryTx) => Promise<T>): Promise<T>;
 }
 
-export interface CheckResult { created: string[]; updated: string[]; notices: number }
+// clip: the clip's pending hang (確認中) changed.
+export interface CheckResult { created: string[]; updated: string[]; notices: number; clip: boolean }
 
 // One check of one clip at `now`.
 export async function checkClip(store: DryStore, clipId: string, now: Date): Promise<CheckResult> {
-  const result: CheckResult = { created: [], updated: [], notices: 0 };
+  const result: CheckResult = { created: [], updated: [], notices: 0, clip: false };
   const clip = await store.clip(clipId);
   if (!clip || clip.is_demo || !clip.scales.length) return result;
   const toGram = (count: number, time: number) => {
@@ -73,6 +77,13 @@ export async function checkClip(store: DryStore, clipId: string, now: Date): Pro
       result.created.push(id);
     };
 
+    const pendingNow = clip.pending_hang_at ? new Date(clip.pending_hang_at).getTime() : null;
+    const setPending = async (time: number | null) => {
+      if (time === pendingNow) return;
+      await tx.setPendingHang(time === null ? null : new Date(time));
+      result.clip = true;
+    };
+
     const active = await tx.activeSession();
     if (!active) {
       const lastEnd = await tx.lastEnd();
@@ -81,10 +92,13 @@ export async function checkClip(store: DryStore, clipId: string, now: Date): Pro
       const acted = clip.auto_last_event_at ? new Date(clip.auto_last_event_at).getTime() + SWAP_GRACE_MIN * MIN : 0;
       const notBefore = Math.max(lastEnd ? new Date(lastEnd).getTime() : 0, acted);
       const rows = await tx.minuteReadings(new Date(now.getTime() - IDLE_LOOKBACK_MS), now);
-      const hang = findAutoStart(minuteBuckets(rows, toGram, toOhm), notBefore);
+      const buckets = minuteBuckets(rows, toGram, toOhm);
+      const hang = findAutoStart(buckets, notBefore);
       if (hang) await startAt(hang.time);
+      await setPending(hang ? null : findPendingHang(buckets, notBefore)?.time ?? null);
       return;
     }
+    await setPending(null);
 
     const started = new Date(active.started_at).getTime();
     if (now.getTime() - started > MAX_SESSION_MS) return;
@@ -117,10 +131,10 @@ export async function checkClip(store: DryStore, clipId: string, now: Date): Pro
 // ===== The store on PostgreSQL =====
 export const pgStore: DryStore = {
   async clip(clipId) {
-    const rows = await requireSql('detection')`SELECT is_demo, auto_last_event_at FROM clips WHERE id = ${clipId}::uuid`;
+    const rows = await requireSql('detection')`SELECT is_demo, auto_last_event_at, pending_hang_at FROM clips WHERE id = ${clipId}::uuid`;
     if (!rows.length) return null;
     const [scales, dividers] = await Promise.all([clipScales(clipId), clipDividers(clipId)]);
-    return { is_demo: rows[0].is_demo, auto_last_event_at: rows[0].auto_last_event_at, scales, dividers };
+    return { is_demo: rows[0].is_demo, auto_last_event_at: rows[0].auto_last_event_at, pending_hang_at: rows[0].pending_hang_at, scales, dividers };
   },
   transaction(clipId, work) {
     return withDrying((sql: Sql) => work({
@@ -133,6 +147,7 @@ export const pgStore: DryStore = {
         clip_id: clipId, garment_id: null, started_at: startedAt, predicted_min: null, is_demo: false, demo_seed: null,
       }),
       setAutoEvent: async (at) => { await sql`UPDATE clips SET auto_last_event_at = ${at} WHERE id = ${clipId}::uuid`; },
+      setPendingHang: async (at) => { await sql`UPDATE clips SET pending_hang_at = ${at} WHERE id = ${clipId}::uuid`; },
       notice: (sessionId, kind) => insertNotice(sql, sessionId, clipId, kind),
     }));
   },
@@ -150,6 +165,7 @@ export function createDryWatch(store: DryStore = pgStore, bus: EventBus = global
         const at = new Date().toISOString();
         for (const id of r.created) bus.emit('drying_changed', { entity: 'session', action: 'create', id, timestamp: at });
         for (const id of r.updated) bus.emit('drying_changed', { entity: 'session', action: 'update', id, timestamp: at });
+        if (r.clip) bus.emit('drying_changed', { entity: 'clip', action: 'update', id: clipId, timestamp: at });
         if (r.notices) bus.emit('drying_changed', { entity: 'notice', action: 'create', id: null, timestamp: at });
       } catch (error) {
         // No database or tables yet, or a write raced a manual change: the next reading tries again.
