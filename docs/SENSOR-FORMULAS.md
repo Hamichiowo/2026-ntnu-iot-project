@@ -8,7 +8,7 @@
 | 布料電阻 | `ads1115_raw` | 歐姆 | `clip_dividers` | `app/src/services/clothes/resistance.ts` | `web/src/utils/resistance.ts` |
 | 電容（觸控） | `touch_raw` | 不換算 | — | — | — |
 
-在網頁的衣夾詳細頁（`/clips/:id`）右側可以設定兩者，「設定紀錄」裡可以刪除。匯出的 CSV 有 `hx711_g` 和 `ads1115_ohm` 兩欄，沒有設定的時段留空。
+在網頁的衣夾詳細頁（`/clips/:id`）右側可以設定兩者，「設定紀錄」裡可以刪除。**換算只用在網頁顯示**：匯出的 CSV 只有原始計數（`hx711_raw`、`ads1115_raw`、`touch_raw`），要公克或歐姆時用這份文件的公式和當時的設定自己算（`clothes_predict/scripts/convert_csv.py` 就是這樣做）。
 
 ## 重量（HX711）
 

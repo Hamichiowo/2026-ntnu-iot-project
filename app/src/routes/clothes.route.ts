@@ -11,9 +11,7 @@ import { mqttSubscriber } from '../services/mqtt/subscriber';
 import { ingestState } from '../services/clothes/ingest.service';
 import { AIRBOX_ID } from '../services/clothes/drying.validation';
 import { CLIP_STALE_MS } from '../services/clothes/topics';
-import { AIR_MAX_AGE_MS, CSV_HEADER, type CsvRow, clothesAirboxId, clothesCsvLine, clothesExportRows } from '../services/clothes/raw.service';
-import { clipDividers, countToOhm, dividerAt, type Divider } from '../services/clothes/resistance';
-import { clipScales, countToGram, scaleAt, type Scale } from '../services/clothes/weight';
+import { AIR_MAX_AGE_MS, CSV_HEADER, clothesAirboxId, clothesCsvLine, clothesExportRows } from '../services/clothes/raw.service';
 
 export { CLIP_STALE_MS };
 export const clothesRoute = new Hono<AppEnv>();
@@ -79,14 +77,6 @@ clothesRoute.get('/export', unavailable('資料庫無法讀取，暫時無法匯
   const airboxId = await chosenAirbox(c.req.query('airbox'), c.req.query('clip'));
   const clipId = await optional(() => clipOf(c.req.query('clip')));
   const pages = clothesExportRows(start, end, 5000, airboxId, clipId);
-  const dividers: Divider[] = clipId ? await optional(() => clipDividers(clipId)) ?? [] : [];
-  const scales: Scale[] = clipId ? await optional(() => clipScales(clipId)) ?? [] : [];
-  const line = (row: CsvRow) => {
-    const time = new Date(row.timestamp).getTime();
-    const divider = dividerAt(dividers, time), scale = scaleAt(scales, time);
-    return clothesCsvLine({ ...row, ads1115_ohm: divider ? countToOhm(row.ads1115_raw, divider) : null,
-      hx711_g: scale ? countToGram(row.hx711_raw, scale) : null });
-  };
   // The first page is read before answering, so a database that cannot be read is a 503, not a broken file.
   const first = await pages.next();
   const encoder = new TextEncoder();
@@ -94,13 +84,13 @@ clothesRoute.get('/export', unavailable('資料庫無法讀取，暫時無法匯
     async start(controller) {
       // BOM so Excel opens the UTF-8 file correctly.
       controller.enqueue(encoder.encode('﻿' + CSV_HEADER));
-      if (first.value) controller.enqueue(encoder.encode(first.value.map(line).join('')));
+      if (first.value) controller.enqueue(encoder.encode(first.value.map(clothesCsvLine).join('')));
     },
     async pull(controller) {
       try {
         const page = await pages.next();
         if (page.done) return controller.close();
-        if (page.value.length) controller.enqueue(encoder.encode(page.value.map(line).join('')));
+        if (page.value.length) controller.enqueue(encoder.encode(page.value.map(clothesCsvLine).join('')));
       } catch (err) { controller.error(err); }
     },
     async cancel() { await pages.return(undefined); },

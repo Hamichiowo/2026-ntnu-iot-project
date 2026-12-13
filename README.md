@@ -227,7 +227,7 @@ Topic：`clothes/<id>/raw`，`<id>` 是衣夾自己的編號（ESP32 的 MAC，�
 | `GET /api/v1/weather/station`、`POST /api/v1/weather/station` | 目前測站與換站紀錄；換站 `{"station_id":"466920"}`，從現在起生效 |
 | `GET /api/v1/weather/stored?start=<ISO時間>&end=<ISO時間>` | 已存進 `weather_obs` 的觀測，每筆用當時的測站（預設最近 24 小時，最長 7 天），附換站紀錄 `stations` 和 `poller` 狀態 |
 
-- CSV 欄位：`time_taipei,timestamp_utc,hx711_raw,hx711_g,ads1115_raw,ads1115_ohm,touch_raw,air_temp_c,air_humi_pct`，再接 8 個戶外欄位 `out_temp_c,out_humi_pct,out_wind_ms,out_rain_1h_mm,out_rain_day_mm,out_sunshine_h,out_sunshine_1h_h,out_radiation_1h_mj`。讀取失敗或沒有資料的值為空白。`hx711_g`（公克）和 `ads1115_ohm`（歐姆）是換算值，還沒設定重量校正或分壓電阻的時段留空。
+- CSV 欄位：`time_taipei,timestamp_utc,hx711_raw,ads1115_raw,touch_raw,air_temp_c,air_humi_pct`，再接 8 個戶外欄位 `out_temp_c,out_humi_pct,out_wind_ms,out_rain_1h_mm,out_rain_day_mm,out_sunshine_h,out_sunshine_1h_h,out_radiation_1h_mj`。讀取失敗或沒有資料的值為空白。衣夾只匯出原始計數；公克和歐姆只在網頁顯示，換算公式見下一行。
 - 換算公式：重量 g = (hx711_raw − 空勾讀值) ÷ 每克讀值；電阻 Rx = (R ∥ R_in) × ads1115_raw ÷ (開路讀值 − ads1115_raw)。說明和衣夾-01 的校正數值見 [docs/SENSOR-FORMULAS.md](docs/SENSOR-FORMULAS.md)。
 - 戶外欄位取 `weather_obs` 裡**當時的固定測站**「該筆衣夾資料當下或之前最近一筆有這個值的觀測」：10 分鐘資料（O-A0003、O-A0002）20 分鐘內有效，逐時資料（O-A0001、CODiS）70 分鐘內有效，超過就留空。
 - 空氣盒子溫溼度：`latest`、`history` 會附上 `air`；CSV 的 `air_temp_c`、`air_humi_pct` 取「該筆衣夾資料當下或之前、5 分鐘內最近一筆」空氣盒子讀值，超過 5 分鐘沒有讀值則留空。
