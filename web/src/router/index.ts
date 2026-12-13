@@ -23,6 +23,7 @@ const routes = [
   { path: '/devices/:id', name: 'DeviceDetail', component: () => import('../views/DeviceDetailView.vue') },
   { path: '/history', name: 'History', component: () => import('../views/HistoryView.vue') },
   { path: '/settings', name: 'Settings', component: () => import('../views/SettingsView.vue') },
+  { path: '/training-candidates', name: 'TrainingCandidates', component: () => import('../views/TrainingCandidatesView.vue') },
   // 舊網址
   { path: '/air', redirect: '/devices' },
 ];

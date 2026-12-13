@@ -1,8 +1,9 @@
 import { computed, ref } from 'vue';
 
 export interface AuthUser {
+  id: number;
   username: string;
-  role: string;
+  role: 'administrator' | 'operator' | 'viewer';
 }
 
 interface AuthResponse {
@@ -105,6 +106,8 @@ export function useAuth() {
     user,
     checked,
     authenticated: computed(() => user.value !== null),
+    isAdministrator: computed(() => user.value?.role === 'administrator'),
+    mayMutate: computed(() => user.value?.role === 'administrator' || user.value?.role === 'operator'),
     checkSession,
     login,
     logout,

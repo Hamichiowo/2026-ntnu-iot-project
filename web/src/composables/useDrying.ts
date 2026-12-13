@@ -1,3 +1,4 @@
+import { submitTrainingPhoto, type TrainingPhotoDraft } from './useTrainingCandidates';
 // Clips, garments, drying sessions and records from the server — real and demo alike.
 // Demo rows are stored on the server with is_demo = true; they are only requested
 // (?demo=include) while the demo data setting is on, and every row keeps its `demo` flag
@@ -30,7 +31,7 @@ export interface Garment {
   // could use as this garment's history.
   dryWeightG: number | null; dryWeightSource: 'clip' | 'manual' | null; dryWeightAt: number | null; validRecords: number;
 }
-export type GarmentDraft = Pick<Garment, 'name' | 'style' | 'color' | 'material'>;
+export type GarmentDraft = Pick<Garment, 'name' | 'style' | 'color' | 'material'> & { trainingPhoto?: TrainingPhotoDraft };
 // seed: demo sessions only, the seed of their simulated sensor curves (utils/demoSensor.ts).
 // live: the prediction shown now (the predictor's, or the starting estimate with source 'baseline';
 // etaAt null: no estimate, the session has no garment yet).
@@ -161,11 +162,19 @@ async function write<T>(send: () => Promise<T>, reload: Part[]): Promise<T> {
 
 export const dryingApi = {
   async addGarment(draft: GarmentDraft, demo: boolean) {
-    const data = await write(() => api.addGarment({ ...draft, is_demo: demo }), ['garments']);
-    return toGarment(data.garment);
+    const { trainingPhoto, ...fields } = draft;
+    const data = await write(() => api.addGarment({ ...fields, is_demo: demo }), ['garments']);
+    const garment = toGarment(data.garment);
+    await submitTrainingPhoto(trainingPhoto, garment.id);
+    return garment;
   },
   // The garment's name, style and material show on its sessions and records too.
-  updateGarment: (id: string, patch: Partial<GarmentDraft>) => write(() => api.patchGarment(id, patch), ['garments']),
+  async updateGarment(id: string, patch: Partial<GarmentDraft>) {
+    const { trainingPhoto, ...fields } = patch;
+    const result = await write(() => api.patchGarment(id, fields), ['garments']);
+    await submitTrainingPhoto(trainingPhoto, id);
+    return result;
+  },
   deleteGarment: (id: string) => write(() => api.deleteGarment(id), ['garments']),
   async getSession(id: string) {
     const data = await api.session(id);
@@ -178,10 +187,13 @@ export const dryingApi = {
   deleteRecord: (id: string) => write(() => api.deleteRecord(id), ['records', 'garments']),
   // demo (demo clips only): curve seed, and how many minutes ago the garment was hung up.
   async startSession(clipId: string, garment: { id: string } | GarmentDraft, demo?: { seed: number; elapsed_min: number }) {
-    const body = { clip_id: clipId, ...('id' in garment ? { garment_id: garment.id } : { garment }), ...(demo ? { demo } : {}) };
+    const trainingPhoto = 'id' in garment ? undefined : garment.trainingPhoto;
+    const body = { clip_id: clipId, ...('id' in garment ? { garment_id: garment.id } : { garment: (({ trainingPhoto: _photo, ...fields }) => fields)(garment) }), ...(demo ? { demo } : {}) };
     // A garment given inline is created with the session; garments also carry `busy`.
     const data = await write(() => api.startSession(body), ['sessions', 'garments']);
-    return toSession(data.session);
+    const session = toSession(data.session);
+    if (session.garmentId) await submitTrainingPhoto(trainingPhoto, session.garmentId);
+    return session;
   },
   swapGarment: (sessionId: string, garmentId: string) => write(() => api.swapGarment(sessionId, garmentId), ['sessions', 'garments']),
   endSession: (sessionId: string, outcome: 'dry' | 'early' | 'cancel') =>

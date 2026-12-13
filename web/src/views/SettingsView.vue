@@ -21,6 +21,9 @@
         <p class="switch-note muted">只存在這個瀏覽器。</p>
       </div>
 
+      <div class="card"><h3 class="section-title">訓練候選照片</h3><p class="switch-note">查看自己提供的照片；管理員可審核。核准不會自動更新模型。</p><router-link to="/training-candidates" class="ui-btn">開啟候選資料庫</router-link></div>
+      <SecurityPanel />
+      <UserManagementPanel v-if="isAdministrator" />
       <!-- Demo data -->
       <div v-if="devMode" class="card">
         <h3 class="section-title">示範資料</h3>
@@ -154,6 +157,10 @@
 </template>
 
 <script setup lang="ts">
+import SecurityPanel from '../components/auth/SecurityPanel.vue';
+import UserManagementPanel from '../components/auth/UserManagementPanel.vue';
+import { useAuth } from '../composables/useAuth';
+const { isAdministrator } = useAuth();
 import { computed, ref, onMounted } from 'vue';
 import { useClothesMock } from '../composables/useClothesMock';
 import { useSettings } from '../composables/useSettings';

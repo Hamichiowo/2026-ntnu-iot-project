@@ -11,7 +11,7 @@ const devMode = ref(read());
 watch(devMode, (on) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* private mode: only this tab */ } });
 
 /** Pages an ordinary user can open; everything else needs 開發者模式. */
-export const OPEN_ROUTES = new Set(['Home', 'Settings', 'Login']);
+export const OPEN_ROUTES = new Set(['Home', 'Settings', 'Login', 'TrainingCandidates']);
 
 export function useDevMode() {
   return { devMode };
