@@ -69,3 +69,16 @@ mosquitto/certs/*
 mosquitto/conf.d/*.conf
 tools/config.json
 auth-state/
+
+# Local secrets, database backups, and private training inputs
+.env.bak*
+*.dump
+*.pem
+*.key
+*.p12
+*.pfx
+/backups/
+/training-data/
+/training-candidates/
+# This reviewed archive contains model artifacts only, never source photos.
+!web/public/models/garment-v1/model.zip

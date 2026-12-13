@@ -64,11 +64,7 @@ CREATE TABLE IF NOT EXISTS users (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Default admin user (username: admin, password: adminpassword)
--- Password hash generated with bcrypt or sha256. For simplicity in skeleton:
-INSERT INTO users (username, password_hash)
-VALUES ('admin', 'adminpassword')
-ON CONFLICT (username) DO NOTHING;
+-- No default credentials. Run app/scripts/bootstrap-admin.ts explicitly.
 
 -- 4. Device Configurations Table
 CREATE TABLE IF NOT EXISTS device_configs (

@@ -21,7 +21,7 @@ export async function apiAuth(c: Context, next: Next) {
 }
 
 export const deviceAuth = createMiddleware(async (c, next) => {
-  if (readSession(c)) return next();
+  if (await readSession(c)) return next();
 
   const authHeader = c.req.header('Authorization');
   if (!authHeader || !authHeader.startsWith('Basic ')) {
@@ -45,6 +45,6 @@ export const deviceAuth = createMiddleware(async (c, next) => {
 });
 
 export async function wsAuth(c: Context, next: Next) {
-  if (!readSession(c)) return c.json({ success: false, error: 'Unauthorized' }, 401);
+  if (!await readSession(c)) return c.json({ success: false, error: 'Unauthorized' }, 401);
   await next();
 }
