@@ -35,6 +35,8 @@ export async function ensureDryingSchema(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
+  await sql`ALTER TABLE garments DROP CONSTRAINT IF EXISTS garments_style_check`;
+  await sql`ALTER TABLE garments ADD CONSTRAINT garments_style_check CHECK (style IN ('tee', 'shirt', 'tank', 'pants', 'towel', 'sweater', 'jacket', 'long_sleeve'))`;
   await sql`
     CREATE TABLE IF NOT EXISTS drying_sessions (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

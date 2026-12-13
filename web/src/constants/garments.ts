@@ -4,7 +4,7 @@
 // A session the clip started by itself, before anyone picked the garment (docs/DRY-DETECTION.md).
 export const UNASSIGNED_GARMENT = '未指定衣物';
 
-export type StyleKey = 'tee' | 'shirt' | 'tank' | 'pants' | 'towel';
+export type StyleKey = 'tee' | 'shirt' | 'tank' | 'pants' | 'towel' | 'sweater' | 'jacket' | 'long_sleeve';
 export type Material = '棉' | '聚酯纖維' | '牛仔布' | '羊毛' | '麻' | '毛巾布';
 
 export interface Shape {
@@ -19,7 +19,7 @@ export interface Shape {
   folds: string;
 }
 
-export const SHAPES: Record<StyleKey, Shape> = {
+const BASE_SHAPES: Record<'tee' | 'shirt' | 'tank' | 'pants' | 'towel', Shape> = {
   tee: {
     label: 'T 恤', top: 88, bottom: 322, drips: [128, 178], lift: 26,
     d: 'M112,90 C122,88 128,88 134,90 C140,102 160,102 166,90 C172,88 178,88 188,90 L232,112 C238,115 240,120 238,126 L222,160 C220,165 215,167 210,165 L198,158 L200,312 C200,318 196,322 190,322 L110,322 C104,322 100,318 100,312 L102,158 L90,165 C85,167 80,165 78,160 L62,126 C60,120 62,115 68,112 Z',
@@ -50,6 +50,13 @@ export const SHAPES: Record<StyleKey, Shape> = {
     details: 'M80,256 H220 M80,266 H220 M86,302 V310 M96,302 V310 M106,302 V310 M116,302 V310 M126,302 V310 M136,302 V310 M146,302 V310 M156,302 V310 M166,302 V310 M176,302 V310 M186,302 V310 M196,302 V310 M206,302 V310 M214,302 V310',
     folds: 'M120,110 C118,160 122,210 119,254 M180,110 C182,160 178,210 181,254',
   },
+};
+
+export const SHAPES: Record<StyleKey, Shape> = {
+  ...BASE_SHAPES,
+  sweater: { ...BASE_SHAPES.shirt, label: '毛衣', details: 'M136,90 Q150,116 164,90 M136,96 Q150,120 164,96 M98,304 H202 M48,242 L78,246 M222,246 L252,242' },
+  jacket: { ...BASE_SHAPES.shirt, label: '薄外套', details: 'M136,88 L150,112 L164,88 M150,112 V320 M156,138 V148 M104,230 L128,218 M196,230 L172,218' },
+  long_sleeve: { ...BASE_SHAPES.shirt, label: '長袖上衣', details: 'M136,90 Q150,112 164,90 M96,308 H204 M48,242 L78,246 M222,246 L252,242' },
 };
 
 export const STYLE_KEYS = Object.keys(SHAPES) as StyleKey[];

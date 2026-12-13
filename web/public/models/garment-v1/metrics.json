@@ -1,0 +1,144 @@
+{
+  "confusionMatrix": [
+    [
+      813,
+      6,
+      28,
+      56,
+      56,
+      41
+    ],
+    [
+      4,
+      941,
+      4,
+      6,
+      39,
+      6
+    ],
+    [
+      12,
+      5,
+      957,
+      1,
+      6,
+      19
+    ],
+    [
+      48,
+      3,
+      4,
+      789,
+      42,
+      114
+    ],
+    [
+      60,
+      60,
+      8,
+      38,
+      779,
+      55
+    ],
+    [
+      47,
+      7,
+      21,
+      133,
+      60,
+      732
+    ]
+  ],
+  "perClass": [
+    {
+      "label": "sweater",
+      "support": 1000,
+      "precision": 0.8262195121951219,
+      "recall": 0.813,
+      "f1": 0.8195564516129032
+    },
+    {
+      "label": "tee",
+      "support": 1000,
+      "precision": 0.9207436399217221,
+      "recall": 0.941,
+      "f1": 0.9307616221562809
+    },
+    {
+      "label": "face_towel",
+      "support": 1000,
+      "precision": 0.9363992172211351,
+      "recall": 0.957,
+      "f1": 0.9465875370919882
+    },
+    {
+      "label": "light_jacket",
+      "support": 1000,
+      "precision": 0.7712609970674487,
+      "recall": 0.789,
+      "f1": 0.7800296589223926
+    },
+    {
+      "label": "long_sleeve",
+      "support": 1000,
+      "precision": 0.7932790224032586,
+      "recall": 0.779,
+      "f1": 0.7860746720484358
+    },
+    {
+      "label": "other",
+      "support": 1000,
+      "precision": 0.7569803516028956,
+      "recall": 0.732,
+      "f1": 0.7442806304016268
+    }
+  ],
+  "accuracy": 0.8351666666666666,
+  "targetMacroF1": 0.8526019883664002,
+  "method": "five-fold grouped cross-validation; final model retrained on all samples",
+  "foldCounts": [
+    [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ],
+    [
+      200,
+      200,
+      200,
+      200,
+      200,
+      200
+    ]
+  ],
+  "labelQuality": "source labels with automatic disagreement filtering and visual spot checks, not exhaustive expert labeling",
+  "epochs": 20,
+  "base": "https://storage.googleapis.com/teachable-machine-models/mobilenet_v2_weights_tf_dim_ordering_tf_kernels_0.35_224_no_top/model.json"
+}

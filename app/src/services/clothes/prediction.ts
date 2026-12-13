@@ -1,6 +1,6 @@
 // Drying-time prediction, first version: the garment's own past drying times, or a per-material
 // default when it has never been dried to the end. Same rule as the front-end demo.
-export const STYLES = ['tee', 'shirt', 'tank', 'pants', 'towel'] as const;
+export const STYLES = ['tee', 'shirt', 'tank', 'pants', 'towel', 'sweater', 'jacket', 'long_sleeve'] as const;
 export const MATERIALS = ['棉', '聚酯纖維', '牛仔布', '羊毛', '麻', '毛巾布'] as const;
 export type Style = typeof STYLES[number];
 export type Material = typeof MATERIALS[number];
