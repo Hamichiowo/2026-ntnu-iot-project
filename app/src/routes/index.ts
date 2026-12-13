@@ -15,6 +15,7 @@ import { apiAuth } from '../middleware/auth';
 import type { AppEnv } from '../middleware/error';
 import { mqttPublisher } from '../services/mqtt/publisher';
 import { mqttSubscriber } from '../services/mqtt/subscriber';
+import { trainingCandidatesRoute } from './training-candidates.route';
 import { authRoute } from './auth.route';
 import { clipsRoute } from './clips.route';
 import { clothesRoute } from './clothes.route';
@@ -36,6 +37,7 @@ export const clothesApi = new Hono<AppEnv>()
   .route('/demo', demoRoute)
   .route('/prediction', predictionRoute)
   .route('/notices', noticesRoute)
+  .route('/training-candidates', trainingCandidatesRoute)
   .route('/firmware', firmwareRoute);
 
 export const apiRouter = new Hono<AppEnv>();

@@ -1,6 +1,7 @@
 // Every table the app creates on startup (CREATE TABLE IF NOT EXISTS, so new and old databases both
 // work). The MAPS tables (devices, sensor_data, device_configs) come from db/init.sql. A copy of each
 // change also goes to db/migrations/.
+import { ensureTrainingCandidateSchema } from './training-candidates.schema';
 import { ensureAuthSchema } from './auth.schema';
 import { ensureClothesSchema } from './clothes.schema';
 import { ensureCalibrationSchema, ensureDetectionSchema, ensureDryingSchema } from './drying.schema';
@@ -18,6 +19,7 @@ export async function ensureAllSchemas(): Promise<void> {
   await ensureAuthSchema();
   await ensureClothesSchema();
   await ensureDryingSchema();
+  await ensureTrainingCandidateSchema();
   await ensureFirmwareSchema();
   await ensureCalibrationSchema();
   // Sessions without a garment, the two dry stages and the notices (automatic dryness detection).
