@@ -241,6 +241,28 @@ Topic：`clothes/<id>/raw`，`<id>` 是衣夾自己的編號（ESP32 的 MAC，�
 - 戶外觀測存在 `weather_obs`（`db/migrations/012_weather_obs.sql`），固定測站與換站紀錄在 `weather_stations`（`013_weather_stations.sql`），見下一節。
 - 本機 5432 被其他程式佔用時，可臨時改 port：`POSTGRES_PORT=5433 make up`。
 
+### 自動判斷晾衣（開始、乾了、結束）
+
+掛上濕衣服會自動開始晾衣，乾了會通知，收下會自動結束（也可以手動）。只看實體衣夾，而且要有重量校正；判斷在後端做，網頁沒開也會跑。詳細規則和驗證結果見 [docs/DRY-DETECTION.md](docs/DRY-DETECTION.md)。
+
+**開始**
+
+1. 重量突然變化超過 25 g 並穩定下來 → 掛上後約 5–8 分鐘，首頁顯示「偵測到掛上衣服，確認中」（還不是晾衣紀錄）。
+2. 掛上後 40 分鐘內重量有在變輕（< −2.5 g/h）→ 是濕衣服，建立晾衣，開始時間算掛上那一分鐘，衣物先是「未指定」。沒在變輕（乾衣服）或 40 分鐘內又拿走 → 不建立。
+
+**乾了**（條件都要連續 10 分鐘成立）
+
+- 第 1 階段「差不多乾了」：重量幾乎不再下降。
+  - 有剛掛上時的重量：已少了至少 10 g，且每小時減少的量不到已減少總量的 3%。
+  - 沒有剛掛上時的重量：速度降到乾得最快時的 10% 以下（前 60 分鐘在滴水，不算）。
+- 第 2 階段「乾透了」：第 1 階段之後，電阻 ≥ 8.4 MΩ 或電容讀值穩定，任一個成立。
+
+**結束**
+
+- 收下：重量下降超過 25 g，之後沒在變輕 → 在那一分鐘結束。
+- 換掛下一件濕衣服 → 結束上一場，同時開始新的一場。
+- 過了第 1 階段記為「已乾」，否則記「提早收起」。開始後 60 分鐘內的跳動不算；超過 72 小時不再判斷，請手動結束。
+
 ### 乾燥預測
 
 晾衣中的預計乾燥時間和剩餘水分由選用的預測服務（`predictor/`，Python）依重量每分鐘更新：有紀錄或量過乾重的衣物用 EKF，新衣物用隨機森林。`make up` 不會啟動它：
@@ -389,7 +411,7 @@ sequenceDiagram
 | `firmware/esp32-s3/` | 感測器與 MQTT 韌體 |
 | `scripts/` | `setup.sh`／`setup.ps1`：建立 `.env`、MQTT 帳密、TLS |
 | `tools/` | 整合測試與 MQTT／設定頁驗證工具，見 [tools/README.md](tools/README.md) |
-| `docs/` | [MQTT 設定](docs/MQTT.md)、[感測值換算公式](docs/SENSOR-FORMULAS.md)、[乾燥預測](docs/PREDICTION.md)、[天氣代碼對照](docs/WEATHER-CODES.md)、[架構重構計畫](docs/REFACTOR-PLAN.md) |
+| `docs/` | [MQTT 設定](docs/MQTT.md)、[感測值換算公式](docs/SENSOR-FORMULAS.md)、[自動判斷晾衣](docs/DRY-DETECTION.md)、[乾燥預測](docs/PREDICTION.md)、[天氣代碼對照](docs/WEATHER-CODES.md)、[架構重構計畫](docs/REFACTOR-PLAN.md) |
 | `docker-compose.yml` | 正式模式 |
 | `docker-compose.dev.yml` | 開發模式疊加檔 |
 | `Makefile` | 常用指令 |
