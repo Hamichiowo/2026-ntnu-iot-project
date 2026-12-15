@@ -1,3 +1,4 @@
+import { ensureNotificationsSchema } from '../schema/notifications.schema';
 import { ensureAuthSchema } from '../schema/auth.schema';
 import { dbClient } from '../client';
 import {
@@ -177,25 +178,43 @@ export async function listSessions(userId: number, currentId: string) {
 }
 
 export async function revokeSession(userId: number, sessionId: string) {
-  const rows = await authDatabase()`
-    UPDATE auth_sessions SET revoked_at = now() WHERE id = ${sessionId}::uuid AND user_id = ${userId} AND revoked_at IS NULL RETURNING id`;
-  return rows.length > 0;
+  return authDatabase().begin(async (tx: ReturnType<typeof authDatabase>) => {
+    await tx`SELECT id FROM users WHERE id=${userId} FOR UPDATE`;
+    const rows = await tx`UPDATE auth_sessions SET revoked_at=clock_timestamp()
+      WHERE id=${sessionId}::uuid AND user_id=${userId} AND revoked_at IS NULL RETURNING id`;
+    return rows.length>0;
+  });
 }
 
 export async function revokeAllSessions(userId: number, exceptId?: string) {
-  if (exceptId) await authDatabase()`UPDATE auth_sessions SET revoked_at = now() WHERE user_id = ${userId} AND id <> ${exceptId}::uuid AND revoked_at IS NULL`;
-  else await authDatabase()`UPDATE auth_sessions SET revoked_at = now() WHERE user_id = ${userId} AND revoked_at IS NULL`;
+  await authDatabase().begin(async (tx: ReturnType<typeof authDatabase>) => {
+    await tx`SELECT id FROM users WHERE id=${userId} FOR UPDATE`;
+    await tx`UPDATE auth_sessions SET revoked_at=clock_timestamp()
+      WHERE user_id=${userId} AND (${exceptId ?? null}::uuid IS NULL OR id<>${exceptId ?? null}::uuid) AND revoked_at IS NULL`;
+    if (!exceptId) await tx`UPDATE app_notification_devices SET enabled=false,updated_at=clock_timestamp() WHERE user_id=${userId}`;
+  });
 }
 
 export async function cleanupAuthData() {
   const sql = authDatabase();
-  await sql`DELETE FROM auth_sessions WHERE absolute_expires_at < now() - interval '7 days' OR revoked_at < now() - interval '7 days'`;
-  await sql`DELETE FROM login_attempts WHERE updated_at < now() - interval '1 day'`;
-  await sql`DELETE FROM auth_audit_log WHERE created_at < now() - interval '180 days'`;
+  const accounts = await sql`SELECT DISTINCT user_id FROM auth_sessions
+    WHERE absolute_expires_at<clock_timestamp()-interval '7 days' OR revoked_at<clock_timestamp()-interval '7 days'
+    ORDER BY user_id LIMIT 100`;
+  for (const account of accounts) {
+    await sql.begin(async (tx: ReturnType<typeof authDatabase>) => {
+      const users = await tx`SELECT id FROM users WHERE id=${account.user_id} FOR UPDATE SKIP LOCKED`;
+      if (!users.length) return;
+      await tx`DELETE FROM auth_sessions WHERE user_id=${account.user_id}
+        AND (absolute_expires_at<clock_timestamp()-interval '7 days' OR revoked_at<clock_timestamp()-interval '7 days')`;
+    });
+  }
+  await sql`DELETE FROM login_attempts WHERE updated_at<clock_timestamp()-interval '1 day'`;
+  await sql`DELETE FROM auth_audit_log WHERE created_at<clock_timestamp()-interval '180 days'`;
 }
 
 export async function bootstrapAdministrator(username: string, password: string) {
   await ensureAuthSchema(false);
+  await ensureNotificationsSchema();
   const hash = await hashPassword(password);
   await authDatabase().begin(async (tx: ReturnType<typeof authDatabase>) => {
     await tx`UPDATE users SET disabled = true, updated_at = now() WHERE role = 'administrator'`;
@@ -205,5 +224,6 @@ export async function bootstrapAdministrator(username: string, password: string)
       ON CONFLICT ((lower(username))) DO UPDATE SET password_hash = EXCLUDED.password_hash, role = 'administrator',
         disabled = false, password_changed_at = now(), updated_at = now()`;
     await tx`UPDATE auth_sessions SET revoked_at = now() WHERE revoked_at IS NULL`;
+    await tx`UPDATE app_notification_devices SET enabled=false,updated_at=now()`;
   });
 }

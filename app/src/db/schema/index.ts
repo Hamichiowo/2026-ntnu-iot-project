@@ -2,6 +2,8 @@
 // work). The MAPS tables (devices, sensor_data, device_configs) come from db/init.sql. A copy of each
 // change also goes to db/migrations/.
 import { ensureTrainingCandidateSchema } from './training-candidates.schema';
+import { ensureNotificationsSchema, ensureNotificationOwnershipSchema } from './notifications.schema';
+import { ensureLineBotSchema } from './line-bot.schema';
 import { ensureAuthSchema } from './auth.schema';
 import { ensureClothesSchema } from './clothes.schema';
 import { ensureCalibrationSchema, ensureDetectionSchema, ensureDryingSchema } from './drying.schema';
@@ -17,8 +19,11 @@ export { ensureClothesSchema, ensureCalibrationSchema, ensureDetectionSchema, en
 // drying_sessions and add columns to garments and clips.
 export async function ensureAllSchemas(): Promise<void> {
   await ensureAuthSchema();
+  await ensureLineBotSchema();
+  await ensureNotificationsSchema();
   await ensureClothesSchema();
   await ensureDryingSchema();
+    await ensureNotificationOwnershipSchema();
   await ensureTrainingCandidateSchema();
   await ensureFirmwareSchema();
   await ensureCalibrationSchema();
