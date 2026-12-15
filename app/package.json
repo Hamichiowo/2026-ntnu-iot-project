@@ -9,6 +9,7 @@
     "test": "bun test"
   },
   "dependencies": {
+    "google-auth-library": "^11.4.1",
     "hono": "^4.13.7",
     "mqtt": "^5.15.2"
   },

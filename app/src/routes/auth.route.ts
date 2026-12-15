@@ -1,4 +1,6 @@
 import { Hono, type Context } from 'hono';
+import { notificationsRoute } from './notifications.route';
+import { lineBotRoute } from './line-bot.route';
 import { bodyLimit } from 'hono/body-limit';
 import { dbClient } from '../db/client';
 import { createSession, currentSession, destroySession, readSession } from '../services/auth/session.service';
@@ -10,6 +12,9 @@ import { mayManageUsers, validPassword, validRole, validUsername, verifyPassword
 
 export const authRoute = new Hono();
 authRoute.use('*', bodyLimit({ maxSize: 16384, onError: c => c.json({ success: false, error: 'Request body too large' }, 413) }));
+
+authRoute.route('/line-bot-token', lineBotRoute);
+authRoute.route('/notifications', notificationsRoute);
 
 const ipOf = (context: Context) => context.req.header('X-Real-IP') || 'unknown';
 const jsonBody = async (context: Context) => await context.req.json().catch(() => null) as Record<string, unknown> | null;

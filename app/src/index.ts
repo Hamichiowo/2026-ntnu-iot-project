@@ -2,6 +2,7 @@
 // MAPS 6.0 Central Server Entrypoint: start the services, then serve the app (app.ts).
 // ==============================================================================
 
+import { startNotificationDispatcher } from './services/notifications/dispatcher';
 import { startAuthMaintenance } from './services/auth/maintenance.service';
 import { createApp } from './app';
 import { dbClient } from './db/client';
@@ -49,6 +50,7 @@ async function bootstrap() {
   startPredictionWatch();
   // Automatic start, dry stages and end of drying sessions on every stored clip reading.
   startDryWatch();
+  startNotificationDispatcher();
 
   // 4. Plugins (e.g. Discord Bot)
   pluginManager.register(discordPlugin);

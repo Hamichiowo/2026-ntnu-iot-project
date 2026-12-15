@@ -165,8 +165,16 @@ export async function destroySession(context: Context) {
   const rawToken = getCookie(context, sessionCookie());
   if (rawToken) {
     if (testing() && !dbClient.isConnected()) testSessions.delete(rawToken);
-    else if (dbClient.isConnected()) await dbClient.sql`
-      UPDATE auth_sessions SET revoked_at = now() WHERE token_hash = ${digest(rawToken)} OR previous_token_hash = ${digest(rawToken)}`;
+    else if (dbClient.isConnected()) {
+      const hash = digest(rawToken);
+      await dbClient.sql.begin(async (tx: typeof dbClient.sql) => {
+        await tx`SELECT id FROM users WHERE id IN (
+          SELECT user_id FROM auth_sessions WHERE token_hash=${hash} OR previous_token_hash=${hash}
+        ) ORDER BY id FOR UPDATE`;
+        await tx`UPDATE auth_sessions SET revoked_at=clock_timestamp()
+          WHERE token_hash=${hash} OR previous_token_hash=${hash}`;
+      });
+    }
   }
   clearCookies(context);
 }
@@ -181,8 +189,8 @@ export async function sessionMiddleware(context: Context, next: Next) {
   if (!session) return context.json({ success: false, error: 'Unauthorized' }, 401);
   if (!['GET', 'HEAD', 'OPTIONS'].includes(context.req.method)) {
     if (!validCsrf(context, session)) return context.json({ success: false, error: 'Invalid CSRF token' }, 403);
-    const selfService = /^\/api\/v1\/auth\/(logout$|change-password$|sessions\/|logout-all$)/.test(context.req.path);
-    const candidateWithdrawal = context.req.method === "DELETE" && new RegExp("^/api/v1/clothes/training-candidates/[0-9a-f-]{36}$", "i").test(context.req.path);
+    const selfService = new RegExp('^/api/v1/auth/(logout$|change-password$|sessions/|logout-all$|line-bot-token$|notifications(?:$|/))').test(context.req.path);
+    const candidateWithdrawal = context.req.method === 'DELETE' && new RegExp('^/api/v1/clothes/training-candidates/[0-9a-f-]{36}$', 'i').test(context.req.path);
     if (!selfService && !candidateWithdrawal && !mayMutate(session.user.role)) return context.json({ success: false, error: '權限不足' }, 403);
   }
   context.header('Cache-Control', 'no-store');
