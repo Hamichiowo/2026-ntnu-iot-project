@@ -6,7 +6,7 @@
 
     <section class="identity-panel" aria-label="智慧衣夾系統資訊">
       <div class="brand-lockup">
-        <span class="brand-mark">H</span>
+        <img class="brand-mark" src="/branding/logo.png" width="44" height="44" alt="" aria-hidden="true" />
         <span>智慧衣夾</span>
       </div>
       <div class="identity-copy">
@@ -105,7 +105,7 @@ async function submit() {
 .access-grid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 52px 52px; opacity: 0.45; mask-image: linear-gradient(90deg, black, transparent 72%); }
 .identity-panel { position: relative; min-height: 100svh; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(32px, 5vw, 76px); border-right: 1px solid var(--bd); background: color-mix(in srgb, var(--sf) 82%, transparent); }
 .brand-lockup { display: flex; align-items: center; gap: 13px; font-size: 1.15rem; font-weight: 900; letter-spacing: 0.03em; }
-.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid var(--ac); color: var(--ac); font: 700 1rem var(--font-mono); }
+.brand-mark { display: block; width: 44px; height: 44px; flex: 0 0 auto; border-radius: 11px; object-fit: cover; }
 .identity-copy { position: relative; z-index: 2; max-width: 720px; margin: auto 0; }
 .eyebrow, .step { margin: 0 0 18px; color: var(--ac); font: 700 0.73rem var(--font-mono); letter-spacing: 0.16em; }
 .identity-copy h1 { max-width: 760px; margin: 0; font-size: clamp(3.2rem, 6.6vw, 7.5rem); line-height: 0.95; letter-spacing: -0.07em; }
