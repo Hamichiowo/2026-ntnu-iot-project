@@ -82,8 +82,7 @@ final class NotificationBridge {
                             return;
                         }
                         ticketId = null;
-                        state.clearBinding();
-                        state.prefs.edit().putLong("user", user).putString("device", device).commit();
+                        state.bind(user, device);
                         respond(id, reply, null, false);
                         return;
                     default: respond(id, reply, "unknown_action", false);

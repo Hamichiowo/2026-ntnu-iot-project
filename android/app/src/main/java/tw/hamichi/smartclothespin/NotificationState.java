@@ -75,6 +75,14 @@ final class NotificationState {
         manager.cancelAll();
     }
 
+    // Called only after the bridge validates its single-use registration ticket.
+    synchronized void bind(long user, String device) {
+        if (prefs.getLong("user", 0) != user || !device.equals(prefs.getString("device", ""))) {
+            clearBinding();
+        }
+        prefs.edit().putLong("user", user).putString("device", device).commit();
+    }
+
     synchronized long beginEnable() {
         generation++;
         clearBinding();

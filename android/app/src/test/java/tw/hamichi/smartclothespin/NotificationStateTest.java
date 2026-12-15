@@ -1,6 +1,7 @@
 package tw.hamichi.smartclothespin;
 
 import android.content.Context;
+import android.app.Notification;
 import android.os.Looper;
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.TaskCompletionSource;
@@ -45,6 +46,32 @@ public class NotificationStateTest {
     private void idle() { Shadows.shadowOf(Looper.getMainLooper()).idle(); }
     private Task<String> enable() {
         Task<String> task = state.enable(state.beginEnable()); idle(); return task;
+    }
+
+    private void postNotification() {
+        state.manager.notify("unread", 1, new Notification.Builder(RuntimeEnvironment.getApplication(), NotificationState.CHANNEL)
+                .setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("QA reminder").build());
+        assertEquals(1, state.manager.getActiveNotifications().length);
+    }
+
+    @Test public void identicalBindingPreservesUnreadNotifications() {
+        String device = "11111111-1111-4111-8111-111111111111";
+        state.bind(7, device);
+        postNotification();
+        state.bind(7, device);
+        assertEquals(1, state.manager.getActiveNotifications().length);
+    }
+
+    @Test public void changedAccountOrDeviceClearsUnreadNotifications() {
+        String first = "11111111-1111-4111-8111-111111111111";
+        String second = "22222222-2222-4222-8222-222222222222";
+        state.bind(7, first);
+        postNotification();
+        state.bind(7, second);
+        assertEquals(0, state.manager.getActiveNotifications().length);
+        postNotification();
+        state.bind(8, second);
+        assertEquals(0, state.manager.getActiveNotifications().length);
     }
 
     @Test public void settlesWithoutActivityOrDocument() {
