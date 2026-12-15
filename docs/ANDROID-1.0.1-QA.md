@@ -33,7 +33,10 @@ Package：`tw.hamichi.smartclothespin`，versionCode 2，最低 API 26、target�
 - [x] 正式簽署 APK 透過正式 HTTPS 收到一則背景測試通知；viewer 無管理歸屬面板、缺 CSRF 回 403、登出清除通知，暫時 viewer 測試帳號已刪除。
 - [x] 正式 HTTPS 與 Session 回歸；App／Web 正常啟動、資料與模型筆數保持一致。MQTT 內網與公開 TLS 可認證／訂閱，匿名連線被拒絕；DB、MQTT、predictor 與掃描服務未重啟。
 - [x] 比對部署前後環境並保留既有 OTA 主機／埠覆寫；新增回歸測試。
-- [ ] 原始碼／發布內容敏感資料掃描，PR／Release 與 APK checksum 發布。
+- [x] 新增提交歷史與完整來源樹經 Gitleaks 掃描未檢出機密；PR #43 已更新，`app-and-web` CI 通過。
+- [x] [Android 1.0.1 Release](https://github.com/Hamichiowo/2026-ntnu-iot-project/releases/tag/android-v1.0.1) 已發布 APK 與 SHA-256；從 GitHub 重新下載的 APK、簽署原檔及 Windows Downloads 複本雜湊一致。
+
+PR：[HankChao/2026-ntnu-iot-project#43](https://github.com/HankChao/2026-ntnu-iot-project/pull/43)，仍待審核，未自動合併。
 
 ## 可重跑測試
 
