@@ -9,7 +9,8 @@ import { createBunWebSocket } from 'hono/bun';
 import type { ServerWebSocket } from 'bun';
 import { globalEventBus, type EventBus } from '../lib/event-bus';
 
-export const { upgradeWebSocket, websocket } = createBunWebSocket<ServerWebSocket>();
+export const { websocket } = createBunWebSocket<ServerWebSocket>();
+export { upgradeWebSocket } from './upgrade';
 
 // What the broadcaster needs from a connection (hono's WSContext; tests pass a stand-in).
 export interface WsClient {
