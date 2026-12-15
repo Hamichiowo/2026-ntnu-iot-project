@@ -6,7 +6,7 @@ Package：`tw.hamichi.smartclothespin`，versionCode 2，最低 API 26、target�
 
 ## 已完成的隔離驗證
 
-- [x] Android QA／Release 編譯；19 項原生政策與狀態單元測試通過。
+- [x] Android QA／Release 編譯；23 項原生政策與狀態單元測試通過。
 - [x] QA Android Lint 無錯誤；Release 不套用 QA 的 localhost 明文規則。
 - [x] Web 型別檢查與 production build。
 - [x] 真實 PostgreSQL 帳號／通知邊界測試：8 項、61 個斷言通過。
@@ -17,7 +17,7 @@ Package：`tw.hamichi.smartclothespin`，versionCode 2，最低 API 26、target�
 - [x] 320px 設定畫面無水平溢出；長衣夾名稱可換行。
 - [x] Google APIs API 35 模擬器：拒絕系統通知權限不註冊裝置；同意後取得真實 FCM Token 並綁定。
 - [x] App 按 Home 進入背景後，實際收到 FCM 測試通知；點擊通知回到允許的 App 路徑。
-- [x] 同一模擬器實際收到受控的乾燥／天氣事件通知；重複排入同一事件不重複建立 outbox。
+- [x] 同一模擬器實際收到受控的乾燥／天氣事件通知；重複排入同一事件不重複建立 outbox。展開 Android 通知群組後分別點擊乾燥／天氣通知，導向有效頁面；同綁定同步保留未讀提醒。
 - [x] 登出清除本機通知，已撤銷 Session 呼叫測試 API 回 401。
 - [x] 獨立審查指出的發送授權競態、裝置世代復活、鎖定順序死鎖與帳號切換回應問題已修補；仍需將後續變更納入發佈前檢查。
 

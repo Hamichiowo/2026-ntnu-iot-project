@@ -32,6 +32,8 @@ encoded paths, other routes and absolute URLs are rejected. Sender MUST NOT incl
 payloads: Firebase can auto-display those outside this service when backgrounded.
 Receiver checks permission/channel, opt-in, both bindings and a persisted 256-event dedup cache
 (bounded arbitrary eviction, not a guaranteed chronological window).
+Identical account/device re-binding preserves unread notifications; identity changes still clear them.
+`/clothes` is a web compatibility redirect to the overview.
 Notifications contain generic Traditional Chinese text only. Immutable click intents are checked
 again against the current binding and route before loading the existing WebView.
 
@@ -51,10 +53,10 @@ ANDROID_HOME=/home/hamichi/.cache/together-android/sdk \
 ./gradlew :app:assembleQa :app:testQaUnitTest :app:lintQa :app:assembleRelease
 ```
 
-All four tasks pass. JUnit reports 19 executions, zero failures/errors/skips. QA lint reports
+All four tasks pass. JUnit reports 23 executions, zero failures/errors/skips. QA lint reports
 zero errors and 24 warnings (including intentional synchronous preference persistence and
 dependency/update recommendations). Policy tests reject malformed/mismatched payloads and unsafe routes;
-six Robolectric state tests run on API 26 and 28 using fake token tasks (no real FCM calls), covering state settlement,
+eight Robolectric state tests run on API 26 and 28 using fake token tasks (no real FCM calls), covering state settlement,
 queued get/delete races, cleanup failure retry, repeated-disable failure, and token refresh.
 Reports: `app/build/reports/tests/testQaUnitTest/index.html` and
 `app/build/reports/lint-results-qa.html`.
