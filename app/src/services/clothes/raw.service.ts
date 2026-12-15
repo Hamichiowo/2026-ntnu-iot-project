@@ -44,19 +44,17 @@ export function attachAir<T extends CsvRow>(rows: T[], air: AirReading[], maxAge
 }
 
 // ===== CSV =====
-// hx711_g: weight in grams from the clip's HX711 calibration at that time (weight.ts); empty before
-// the first calibration. ads1115_ohm: fabric resistance from the clip's divider setting at that time;
-// empty when the clip had no setting yet or the fabric was beyond what the divider resolves (open).
+// Only the clip's raw counts: grams and ohms are shown on the web (weight.ts, resistance.ts), not exported.
 // out_*: the fixed CWA station (weather_stations) in force at the reading, latest observation at or
 // before it; blank when there is none recent enough (see OUTDOOR_MAX_AGE_MS).
 export const OUTDOOR_CSV_COLUMNS: Record<WeatherField, string> = {
   temp: 'out_temp_c', hum: 'out_humi_pct', wind_speed: 'out_wind_ms', rain_1h_mm: 'out_rain_1h_mm', rain_day_mm: 'out_rain_day_mm',
   sunshine_h: 'out_sunshine_h', sunshine_1h_h: 'out_sunshine_1h_h', radiation_1h_mj: 'out_radiation_1h_mj',
 };
-export const CSV_HEADER = 'time_taipei,timestamp_utc,hx711_raw,hx711_g,ads1115_raw,ads1115_ohm,touch_raw,air_temp_c,air_humi_pct,' +
+export const CSV_HEADER = 'time_taipei,timestamp_utc,hx711_raw,ads1115_raw,touch_raw,air_temp_c,air_humi_pct,' +
   WEATHER_FIELDS.map((field) => OUTDOOR_CSV_COLUMNS[field]).join(',') + '\n';
 export type CsvRow = RawRow & {
-  air_temp?: number | null; air_humi?: number | null; ads1115_ohm?: number | null; hx711_g?: number | null; outdoor?: OutdoorValues;
+  air_temp?: number | null; air_humi?: number | null; outdoor?: OutdoorValues;
 };
 const TAIPEI_MS = 8 * 60 * 60000;
 const csvValue = (value: number | null | undefined) => value == null ? '' : String(value);
@@ -65,9 +63,7 @@ const csvValue = (value: number | null | undefined) => value == null ? '' : Stri
 export function clothesCsvLine(row: CsvRow) {
   const time = new Date(row.timestamp);
   const taipei = new Date(time.getTime() + TAIPEI_MS).toISOString().replace('T', ' ').slice(0, 23);
-  const grams = row.hx711_g == null || !Number.isFinite(row.hx711_g) ? '' : row.hx711_g.toFixed(1);
-  return `${taipei},${time.toISOString()},${csvValue(row.hx711_raw)},${grams},${csvValue(row.ads1115_raw)},` +
-    `${row.ads1115_ohm == null || !Number.isFinite(row.ads1115_ohm) ? '' : Math.round(row.ads1115_ohm)},${csvValue(row.touch_raw)},` +
+  return `${taipei},${time.toISOString()},${csvValue(row.hx711_raw)},${csvValue(row.ads1115_raw)},${csvValue(row.touch_raw)},` +
     `${csvValue(row.air_temp)},${csvValue(row.air_humi)},` +
     `${WEATHER_FIELDS.map((field) => csvValue(row.outdoor?.[field])).join(',')}\n`;
 }

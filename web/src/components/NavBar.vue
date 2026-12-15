@@ -77,7 +77,7 @@ import { useTheme } from '../composables/useTheme';
 import { logout } from '../composables/useAuth';
 
 const route = useRoute();
-// Without 開發者模式 there is only the home page (and 設定), so no page links.
+// All signed-in users see the complete navigation; API roles still control writes.
 const { isLight, toggle } = useTheme();
 const themeLabel = computed(() => (isLight.value ? '切換為深色模式' : '切換為亮色模式'));
 
@@ -112,8 +112,8 @@ const LOGOUT = 'M10 5H5v14h5M14 8l4 4-4 4M18 12H9';
 // Clip detail (/clips/:id) and air box detail (/devices/:id) both live under 設備狀況;
 // garments and drying records (/garments…, /sessions…) under 衣物管理.
 const items = [
-  { to: '/', label: '首頁', match: (p: string) => p === '/' },
-  { to: '/overview', label: '總覽', match: (p: string) => p === '/overview' || p === '/start' },
+  { to: '/', label: '總覽', match: (p: string) => p === '/' || p === '/start' },
+  { to: '/simple', label: '簡易首頁', match: (p: string) => p === '/simple' },
   { to: '/devices', label: '設備狀況', match: (p: string) => p.startsWith('/devices') || p.startsWith('/clips/') },
   { to: '/garments', label: '衣物管理', match: (p: string) => p.startsWith('/garments') || p.startsWith('/sessions') },
   { to: '/weather', label: '戶外天氣', match: (p: string) => p === '/weather' },

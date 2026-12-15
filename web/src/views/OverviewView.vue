@@ -3,7 +3,7 @@
     <section class="hero" aria-label="晾衣狀態">
       <div class="hero-inner">
         <div class="page-head">
-          <h1>{{ items.length ? `晾衣中 · ${items.length} 件` : '今天的晾衣狀況' }}</h1>
+          <h1>{{ items.length ? `晾衣中 · ${items.length} 件` : pendingHangs.length ? '確認中' : '今天的晾衣狀況' }}</h1>
           <router-link v-if="items.length" to="/start" class="ui-btn ui-btn--primary">新增晾衣事件</router-link>
         </div>
         <p v-if="mock.actionError.value || mock.loadError.value" class="ui-note ui-note--error" role="alert">{{ mock.actionError.value || mock.loadError.value }}</p>
@@ -73,11 +73,7 @@
                 </div>
                 <button type="button" class="ui-btn ui-btn--primary" @click="panel = 'end'">結束晾衣</button>
               </div>
-              <div class="weather">
-                <svg width="28" height="28" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="11" :stroke="palette.wa" stroke-width="4" /><path d="M28 6v6M28 44v6M6 28h6M44 28h6M12.4 12.4l4.2 4.2M39.4 39.4l4.2 4.2M12.4 43.6l4.2-4.2M39.4 16.6l4.2-4.2" :stroke="palette.wa" stroke-width="4" stroke-linecap="round" /></svg>
-                <span class="ellipsis">{{ weatherText }}</span>
-                <router-link to="/weather" class="weather-detail">詳細</router-link>
-              </div>
+              <WeatherNow :now="mock.now.value" :eta="cur.dryTime" :forecast="false" />
               <div role="status" aria-live="polite" class="alert-slot">
                 <component :is="alerts[0].notice ? 'button' : 'div'" v-if="alerts.length" :type="alerts[0].notice ? 'button' : undefined"
                   class="alert" :class="{ 'alert--notice': alerts[0].notice }" @click="alerts[0].notice && openNotice(alerts[0].notice)">
@@ -103,7 +99,7 @@
         </div>
 
         <!-- ===== nothing is drying (05) ===== -->
-        <div v-else class="stage">
+        <div v-else class="stage stage--idle">
           <div class="carousel">
             <div class="track-wrap">
               <svg class="line" aria-hidden="true" width="100%" height="60" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M0,15 Q50,30 100,15" fill="none" :stroke="palette.tx2" stroke-width="2.5" vector-effect="non-scaling-stroke" /></svg>
@@ -111,9 +107,14 @@
             </div>
           </div>
           <div class="side view">
-            <div class="idle-intro">
+            <!-- A hang the clip saw in its first 40 minutes (clips.pending_hang_at): recording, not a session yet. -->
+            <div v-if="pendingHangs.length" class="idle-intro">
+              <h2 class="idle-title">偵測到掛上衣服，確認中</h2>
+              <p class="muted-2">{{ pendingHangs[0].name }} 從 {{ clock(pendingHangs[0].pendingHangAt!) }} 開始記錄。前 40 分鐘在確認是不是濕衣服，確認後會自動開始晾衣，再選擇是哪件衣物就好（不選也可以）。</p>
+            </div>
+            <div v-else class="idle-intro">
               <h2 class="idle-title">目前沒有在晾的衣服</h2>
-              <p class="muted-2">選一個衣夾和要晾的衣物，就會開始追蹤乾燥進度並預測收衣時間。</p>
+              <p class="muted-2">掛上濕衣服，衣夾就會自動開始記錄並判斷什麼時候乾；也可以手動選衣夾和衣物開始晾衣。</p>
               <router-link to="/start" class="ui-btn ui-btn--primary ui-btn--lg">開始晾衣</router-link>
             </div>
             <div class="tiles">
@@ -123,15 +124,7 @@
                 <span v-else class="big muted">無數據</span>
               </div>
             </div>
-            <div class="forecast">
-              <span class="label">現在晾出，預計乾燥時間</span>
-              <div v-for="f in idleForecast" :key="f.material" class="forecast-row"><span>{{ f.material }}</span><strong :class="f.tone">{{ f.text }}</strong></div>
-            </div>
-            <div class="weather">
-              <svg width="28" height="28" viewBox="0 0 56 56" fill="none" aria-hidden="true"><circle cx="28" cy="28" r="11" :stroke="palette.wa" stroke-width="4" /><path d="M28 6v6M28 44v6M6 28h6M44 28h6M12.4 12.4l4.2 4.2M39.4 39.4l4.2 4.2M12.4 43.6l4.2-4.2M39.4 16.6l4.2-4.2" :stroke="palette.wa" stroke-width="4" stroke-linecap="round" /></svg>
-              <span class="ellipsis">{{ weatherText }}</span>
-              <router-link to="/weather" class="weather-detail">詳細</router-link>
-            </div>
+            <WeatherNow :now="mock.now.value" show-problem />
             <!-- Drying notices (e.g. a record that ended by itself) also show while nothing is drying. -->
             <div v-if="noticeAlerts.length" role="status" aria-live="polite" class="alert-slot">
               <button type="button" class="alert alert--notice" @click="openNotice(noticeAlerts[0].notice)">
@@ -252,22 +245,22 @@ import GarmentFigure from '../components/clothes/GarmentFigure.vue';
 import DryingCurve from '../components/clothes/DryingCurve.vue';
 import DemoTag from '../components/clothes/DemoTag.vue';
 import AirboxSelect from '../components/clothes/AirboxSelect.vue';
-import { BASE_MINUTES, SHAPES, UNASSIGNED_GARMENT, type Material } from '../constants/garments';
+import { SHAPES, UNASSIGNED_GARMENT } from '../constants/garments';
 import { useTheme } from '../composables/useTheme';
+import { dryingState } from '../composables/useDrying';
 import { useClothesLive } from '../composables/useClothesData';
 import { dryAt, moistureAt, moistureCurve, useClothesMock } from '../composables/useClothesMock';
 import { liveView } from '../composables/usePrediction';
 import { noticeLink, noticeText, useNotices, type Notice } from '../composables/useNotices';
 import type { Garment } from '../composables/useDrying';
 import { useSettings } from '../composables/useSettings';
-import { useOutdoorWeather } from '../composables/useOutdoorWeather';
-import { DAY_MS, TAIPEI_MS, clock, dayLabel, formatAir, minutesText, shortDuration } from '../utils/format';
+import WeatherNow from '../components/home/WeatherNow.vue';
+import { DAY_MS, clock, dayLabel, formatAir, minutesText, shortDuration } from '../utils/format';
 
 const { palette } = useTheme();
 const { air } = useClothesLive();
 const mock = useClothesMock();
 const { weather: demoWeather, busyGarmentIds, dryCount, garmentById, clipById } = mock;
-const { station: weatherStation, current: outdoor, loaded: weatherLoaded, error: weatherError } = useOutdoorWeather();
 const MIN = 60000;
 const { settings } = useSettings();
 
@@ -396,6 +389,7 @@ const alerts = computed(() => {
   const c = cur.value;
   if (!c) return [];
   const out: { msg: string; action: string; notice?: Notice }[] = [...noticeAlerts.value];
+  for (const h of pendingHangs.value) out.push({ msg: `${h.name} 偵測到掛上衣服，`, action: '確認中，40 分鐘內會自動開始晾衣' });
   // The weather is demo data, so it only warns about demo sessions.
   const w = c.session.demo ? demoWeather.value : null;
   if (w && c.dryTime && c.dryTime > w.rainAt && w.rainAt - mock.now.value < DAY_MS / 2)
@@ -405,6 +399,12 @@ const alerts = computed(() => {
     out.push({ msg: `室內濕度 ${formatAir(humi)}%，乾燥速度變慢，`, action: '建議開除濕機或電風扇' });
   if (c.clip.issue) out.push({ msg: `${c.clip.name}${c.clip.issue}，`, action: '預測可能不準' });
   return out;
+});
+
+// Real clips that saw a hang not confirmed yet (the detection does not run on demo clips): 確認中.
+const pendingHangs = computed(() => {
+  const busy = new Set(mock.state.sessions.map((s) => s.clipId));
+  return dryingState.clips.value.filter((c) => !c.demo && c.pendingHangAt !== null && !busy.has(c.id));
 });
 
 // Air box readings older than an hour are hidden instead of shown as if current.
@@ -421,23 +421,6 @@ const airTiles = computed(() => [
 
 // ----- idle state
 // Same layout either way: without the demo there is no prediction yet, so each row shows NONE.
-const weatherText = computed(() => {
-  const value = outdoor.value;
-  const station = weatherStation.value;
-  if (value && station) return `戶外 ${value.temp == null ? '—' : `${value.temp}°C`} · ${value.hum == null ? '—' : `${Math.round(value.hum)}%RH`} · ${station.station_name}`;
-  if (!weatherLoaded.value) return '正在取得氣象署戶外天氣';
-  if (!weatherError.value && !station) return '還沒設定氣象測站';
-  return weatherError.value || '戶外天氣無數據';
-});
-const idleForecast = computed(() => (['聚酯纖維', '棉', '牛仔布'] as Material[]).map((material) => {
-  if (!demoWeather.value) return { material, text: 'NONE', tone: 'muted' };
-  const t = mock.now.value + BASE_MINUTES[material] * MIN;
-  const local = new Date(t + TAIPEI_MS);
-  const nextDay = Math.floor((t + TAIPEI_MS) / DAY_MS) !== Math.floor((mock.now.value + TAIPEI_MS) / DAY_MS);
-  if (nextDay || local.getUTCHours() >= 21) return { material, text: '建議明天再晾', tone: 'wa-tx' };
-  if (t > demoWeather.value.rainAt) return { material, text: `${clock(t)} · 會碰到雨`, tone: 'wa-tx' };
-  return { material, text: clock(t), tone: '' };
-}));
 
 const lastRecord = computed(() => {
   const done = mock.state.records.filter((r) => r.outcome === 'dry' && r.actualMin != null).sort((a, b) => b.startedAt - a.startedAt)[0];
@@ -521,10 +504,6 @@ const availableClips = computed(() => mock.devices.value.filter((d) => !mock.act
 .tile { padding: 22px 24px; border-radius: 14px; background: var(--sf2); }
 .big { display: block; font-size: 2rem; font-weight: 700; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .big small { font-size: 1.125rem; color: var(--mu); }
-.weather { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: var(--tx2); }
-.weather .ellipsis { flex: 1; min-width: 0; }
-.weather-detail { flex: 0 0 auto; color: var(--ac); font-size: 0.82rem; font-weight: 700; text-decoration: none; }
-.weather-detail:hover { text-decoration: underline; }
 .alert-slot { height: 92px; }
 .alert { height: 100%; display: flex; align-items: center; gap: 14px; padding: 0 20px; border-radius: 12px; line-height: 1.45; background: var(--wa-soft); border: 1px solid var(--wa-bd); }
 .alert svg { flex: 0 0 auto; }
@@ -555,8 +534,6 @@ const availableClips = computed(() => mock.devices.value.filter((d) => !mock.act
 
 .idle-intro { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .idle-title { font-size: 2.25rem; font-weight: 900; line-height: 1.2; }
-.forecast { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 14px; border: 1px solid var(--bd); }
-.forecast-row { display: flex; justify-content: space-between; gap: 12px; font-size: 1.0625rem; }
 
 .more-link { align-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 0.9375rem; color: var(--mu); text-decoration: none; }
 
@@ -632,11 +609,31 @@ const availableClips = computed(() => mock.devices.value.filter((d) => !mock.act
   .more-link { display: none; }
 }
 
+/* Phones: one column, the status and its numbers within the first screen. The garment shrinks
+   (the clothesline scales with it), tiles and type get tighter, buttons share the width. */
 @media (max-width: 640px) {
-  .hero-inner { padding: 28px 16px 16px; }
-  .stage { min-height: 0; gap: 24px; }
-  .name { font-size: 2.25rem; }
-  .idle-title { font-size: 1.75rem; }
+  .hero-inner { padding: 20px 16px 16px; gap: 16px; }
+  .hero h1 { font-size: 1.25rem; }
+  .stage { min-height: 0; gap: 16px; }
+  .track-wrap :deep(.garment) { max-width: min(220px, 58vw); }
+  .stage--idle .track-wrap :deep(.garment) { max-width: 150px; }
+  .dots { margin-top: 0; }
   .nav-btn { width: 44px; height: 44px; }
+  .view { gap: 20px; }
+  .name { font-size: 1.75rem; }
+  .idle-intro { gap: 10px; }
+  .idle-title { font-size: 1.5rem; }
+  .idle-intro .ui-btn { align-self: stretch; justify-content: center; }
+  .tiles { gap: 10px; }
+  .tile { padding: 14px 16px; }
+  .label { font-size: 0.8125rem; }
+  .big { font-size: 1.5rem; }
+  .big small { font-size: 0.875rem; }
+  .actions > * { flex: 1 1 0; }
+  .actions .ui-btn { width: 100%; justify-content: center; }
+  .alert-slot { height: auto; min-height: 64px; }
+  .alert { padding: 12px 16px; font-size: 0.9375rem; }
+  .card-panel { padding: 20px; }
+  .card-panel h2 { font-size: 1.25rem; }
 }
 </style>

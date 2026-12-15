@@ -4,10 +4,10 @@ import { checkSession, useAuth } from '../composables/useAuth';
 // Every page is its own chunk, loaded when first visited (Chart.js only comes with the pages that draw charts).
 const routes = [
   { path: '/login', name: 'Login', component: () => import('../views/LoginView.vue'), meta: { public: true } },
-  // 登入後預設顯示完整功能；操作權限由伺服器的帳號角色控管。
-  { path: '/', name: 'Home', component: () => import('../views/HomeView.vue') },
-  // 智慧衣夾
-  { path: '/overview', name: 'Overview', component: () => import('../views/OverviewView.vue') },
+  // 登入後預設顯示完整功能，權限由伺服器的帳號角色控管。
+  { path: '/', name: 'Home', component: () => import('../views/OverviewView.vue') },
+  // 保留簡易版首頁（#40）
+  { path: '/simple', name: 'Simple', component: () => import('../views/HomeView.vue') },
   { path: '/start', name: 'StartFlow', component: () => import('../views/StartFlowView.vue') },
   { path: '/devices', name: 'Devices', component: () => import('../views/DevicesView.vue') },
   { path: '/clips/:id', name: 'ClipDetail', component: () => import('../views/ClipDetailView.vue') },
@@ -25,6 +25,7 @@ const routes = [
   { path: '/training-candidates', name: 'TrainingCandidates', component: () => import('../views/TrainingCandidatesView.vue') },
   // 舊網址
   { path: '/air', redirect: '/devices' },
+  { path: '/overview', redirect: '/' },
 ];
 
 export const router = createRouter({

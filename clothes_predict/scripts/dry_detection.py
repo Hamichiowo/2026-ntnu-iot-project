@@ -124,7 +124,7 @@ def rate_decay(t_all, rate_all, i0, k):
     t = t_all[i0:]
     rate = rate_all[i0:].copy()
     rate[:WIN] = np.nan                       # 開始監測後還沒有完整的 30 分鐘視窗
-    ref = pd.Series(rate).rolling(30, min_periods=10).median().to_numpy()
+    ref = pd.Series(rate).rolling(30, min_periods=10).median().to_numpy().copy()   # pandas 3 回傳唯讀陣列
     ref[:SKIP_PEAK_MIN] = np.nan
     peak = np.fmax.accumulate(np.nan_to_num(ref, nan=0))
     observed = (t - t[0]) >= MIN_H
