@@ -1,5 +1,7 @@
 # 智慧衣夾 Android App
 
+目前版本：1.0.1（versionCode 2）。驗收記錄見 [ANDROID-1.0.1-QA.md](ANDROID-1.0.1-QA.md)；1.0.0 歷史記錄保留在 [ANDROID-QA.md](ANDROID-QA.md)。
+
 ## 架構與通訊
 
 App 是可安裝的原生 Android 外殼，內含一個 WebView，開啟既有 HTTPS 網站；不是另一套重寫的資料介面。
@@ -11,7 +13,8 @@ Android App 的單一 WebView
       └─ 既有 /ws：單一即時資料連線
 ```
 
-- 不新增 App 專用 API、MQTT client、背景輪詢、Firebase 或推播服務。
+- 業務資料仍走既有 REST 與單一 WebSocket，不新增原生資料 HTTP／MQTT client 或背景資料輪詢。
+- 1.0.1 新增使用者明確選擇的 FCM 通知通道，以及 Web／App 共用的通知管理 API；僅使用 Firebase Messaging，沒有 Analytics。設定、通知歸屬與限制見 [NOTIFICATIONS.md](NOTIFICATIONS.md)。
 - 每個 App 實例只使用網站既有一條資料 WebSocket；同時開啟一般瀏覽器是另一個客戶端，各自仍只有原有的連線，不是 App 內增加平行通道。
 - 登入沿用網站的 DB Session、CSRF 與角色權限。WebView 有自己的 Cookie 儲存區，因此首次安裝仍需登入，不直接複製其他瀏覽器的 Cookie。
 - App 與 Web 登入後都顯示完整導覽，不再有「開發者模式」開關；舊的瀏覽器顯示偏好不再限制頁面。此調整不放寬 API 權限，也不更改 Android 系統的開發者選項。
@@ -32,9 +35,9 @@ Android App 的單一 WebView
 
 - Release 固定使用正式 HTTPS 網址；拒絕不安全內容，不略過 TLS 憑證錯誤。
 - 只有設定的同源頁面能留在 WebView；外部 HTTPS 連結交給系統瀏覽器，其他非預期導航阻擋。
-- 不使用無來源限制的 `addJavascriptInterface`。檔案橋接只接受可信任來源的主框架訊息，並限制檔案與訊息大小。
-- 只在 Debug 開啟 WebView 除錯；Release 關閉，並禁止 App 資料備份與裝置移轉。
-- APK 不內建帳號、密碼、API key 或 Session。簽署金鑰與密碼必須另存於私有目錄，不可放進 Git 或 APK。
+- 不使用無來源限制的 `addJavascriptInterface`。檔案與通知橋接只接受可信任來源的主框架訊息；通知註冊另使用單次綁定憑證，並在登出／換帳號前清除綁定。
+- 只在 Debug／QA 開啟 WebView 除錯；Release 關閉，並禁止 App 資料備份與裝置移轉。
+- APK 不內建帳號密碼、Session、服務帳戶私鑰或簽署私鑰。Firebase 用戶端的公開專案設定／API 識別 key 會編譯進 APK，並不是伺服器服務帳戶憑證；不可宣稱 APK 完全不含 API key。簽署金鑰與密碼另存私有目錄，不可放進 Git 或 APK。
 - 需 Android 8.0（API 26）以上及支援所需能力、已更新的 System WebView。這是直接安裝的 APK；Google Play 上架前仍須依當時政策檢查 target SDK、簽署與發布要求。
 
 ## 建置
@@ -45,19 +48,21 @@ Android App 的單一 WebView
 export JAVA_HOME=/path/to/jdk-17
 export ANDROID_HOME=/path/to/android-sdk
 cd android
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+./gradlew :app:testQaUnitTest :app:lintQa :app:assembleQa
 ./gradlew :app:assembleRelease :app:lintRelease
 ```
 
-Debug package 為 `tw.hamichi.smartclothespin.debug`；Release 為 `tw.hamichi.smartclothespin`。
+先將自己的 Firebase Android 用戶端設定放入已忽略的 `android/app/google-services.json`，不可放入 service account 私鑰。QA／Release package 為 `tw.hamichi.smartclothespin`；Debug 是 `.debug` 後綴，需另有匹配該 package 的 Firebase 設定才能建置。
 
-只供隔離測試的 Debug 網址：
+QA 與 Release 簽章不同，QA 僅供模擬器測試，不可拿來覆蓋使用者的正式 App。
+
+只供隔離模擬器測試的 QA 網址：
 
 ```bash
-./gradlew :app:assembleDebug -PtestServerUrl=http://10.0.2.2:5184/
+./gradlew :app:assembleQa -PtestServerUrl=http://10.0.2.2:4173/
 ```
 
-HTTP 僅允許 Debug 的 localhost／127.0.0.1／模擬器主機位址；Release 不受此參數影響，仍固定正式 HTTPS 網站。
+HTTP 僅允許 Debug／QA 的 localhost／127.0.0.1／模擬器主機位址；Release 不受此參數影響，仍固定正式 HTTPS 網站。
 
 ### 簽署與更新
 
