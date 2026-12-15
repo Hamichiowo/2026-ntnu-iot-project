@@ -25,8 +25,7 @@
         <p class="muted">{{ formatTime(item.created_at) }} · {{ item.width }}×{{ item.height }} · {{ Math.ceil(item.image_bytes / 1024) }} KiB</p>
         <p v-if="item.review_note" class="ui-note">{{ item.review_note }}</p>
         <p v-if="item.training_label === null" class="ui-note">此樣式尚未明確對應目前模型分類，不能核准。若是長袖襯衫，可在衣物編輯頁明確選擇「長袖上衣」。</p>
-        <router-link v-if="devMode" :to="`/garments/${item.garment_id}`">編輯衣物／修改標籤</router-link>
-        <router-link v-else to="/settings">前往設定開啟開發者模式，再修改衣物標籤</router-link>
+        <router-link :to="`/garments/${item.garment_id}`">編輯衣物／修改標籤</router-link>
         <template v-if="isAdministrator">
           <label :for="`review-${item.id}`">審核備註</label><input :id="`review-${item.id}`" v-model="notes[item.id]" class="ui-input" maxlength="500" />
           <div class="actions"><button class="ui-btn" :disabled="working || item.training_label === null" @click="review(item, 'approve')">核准候選</button><button class="ui-btn" :disabled="working" @click="review(item, 'reject')">退件</button></div>
@@ -40,14 +39,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { useAuth } from '../composables/useAuth';
-import { useDevMode } from "../composables/useDevMode";
 import { SHAPES, type StyleKey } from '../constants/garments';
 import { apiRequest } from '../api/client';
 import { formatTime } from '../utils/format';
 interface Candidate { id: string; garment_id: string; garment_name: string; is_demo: boolean; user_style: StyleKey; training_label: string | null; model_label: string | null; model_score: number | null; model_version: string | null; status: string; revision: number; review_note: string; submitter: string; created_at: string; width: number; height: number; image_bytes: number }
 interface Stat { status: string; label: string; count: number }
 const { isAdministrator } = useAuth();
-const { devMode } = useDevMode();
 const candidates = ref<Candidate[]>([]), stats = ref<Stat[]>([]), notes = ref<Record<string, string>>({});
 const status = ref('pending'), offset = ref(0), hasMore = ref(false), loading = ref(false), working = ref(false), error = ref(''), message = ref('');
 const API = '/clothes/training-candidates';

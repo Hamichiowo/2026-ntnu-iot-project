@@ -2,14 +2,11 @@
   <header class="header">
     <div class="bar">
       <router-link to="/" class="brand">
-        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect x="1" y="1" width="30" height="30" stroke="currentColor" stroke-width="2" />
-          <path d="M12 7v18M20 7v18M12 15h8" stroke="currentColor" stroke-width="2.5" />
-        </svg>
+        <img class="brand-logo" src="/branding/logo.png" width="36" height="36" alt="" aria-hidden="true" />
         <span>智慧衣夾</span>
       </router-link>
 
-      <nav v-if="devMode" aria-label="主選單" class="nav">
+      <nav aria-label="主選單" class="nav">
         <router-link v-for="item in items" :key="item.to" :to="item.to" class="nav-item"
           :class="{ active: item.match(route.path) }" :aria-current="item.match(route.path) ? 'page' : undefined">{{ item.label }}</router-link>
       </nav>
@@ -47,7 +44,7 @@
             </button>
           </div>
 
-          <nav v-if="devMode" aria-label="主選單" class="drawer-nav">
+          <nav aria-label="主選單" class="drawer-nav">
             <router-link v-for="item in items" :key="item.to" :to="item.to" class="drawer-item"
               :class="{ active: item.match(route.path) }" :aria-current="item.match(route.path) ? 'page' : undefined">{{ item.label }}</router-link>
           </nav>
@@ -78,11 +75,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router';
 import { useTheme } from '../composables/useTheme';
 import { logout } from '../composables/useAuth';
-import { useDevMode } from '../composables/useDevMode';
 
 const route = useRoute();
 // Without 開發者模式 there is only the home page (and 設定), so no page links.
-const { devMode } = useDevMode();
 const { isLight, toggle } = useTheme();
 const themeLabel = computed(() => (isLight.value ? '切換為深色模式' : '切換為亮色模式'));
 
@@ -129,6 +124,7 @@ const items = [
 <style scoped>
 .header { background: var(--hdr); border-bottom: 1px solid var(--bd); }
 .bar { max-width: 1320px; margin: 0 auto; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 32px; min-height: 64px; }
+.brand-logo { display: block; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 9px; object-fit: cover; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--tx); font-weight: 900; font-size: 1.125rem; letter-spacing: 0.04em; }
 .brand svg { color: var(--ac); }
 .nav { display: flex; flex-wrap: wrap; align-items: stretch; }

@@ -101,7 +101,6 @@ import { dryingState } from '../composables/useDrying';
 import { liveView } from '../composables/usePrediction';
 import { useSettings } from '../composables/useSettings';
 import { useOutdoorWeather } from '../composables/useOutdoorWeather';
-import { useDevMode } from '../composables/useDevMode';
 import { forecastCategory, observedCategory, type WeatherCategory } from '../utils/weatherIcon';
 import { clock } from '../utils/format';
 import {
@@ -112,7 +111,6 @@ const MIN = 60_000;
 const mock = useClothesMock();
 const { settings } = useSettings();
 // Demo clips and sessions only show in 開發者模式.
-const { devMode } = useDevMode();
 const { current: outdoor, forecast, loaded: weatherLoaded, error: weatherError, station } = useOutdoorWeather();
 const now = computed(() => mock.now.value);
 
@@ -198,7 +196,7 @@ const cards = computed<Card[]>(() => {
     out.push({ kind: 'confirm', key: `hang-${c.id}`, demo: false,
       rough: r && { low: c.pendingHangAt + r.low * MIN, mid: c.pendingHangAt + r.mid * MIN, high: c.pendingHangAt + r.high * MIN } });
   }
-  const sessions = mock.state.sessions.filter((s) => devMode.value || !s.demo).sort((a, b) => Number(a.demo) - Number(b.demo) || a.startedAt - b.startedAt);
+  const sessions = [...mock.state.sessions].sort((a, b) => Number(a.demo) - Number(b.demo) || a.startedAt - b.startedAt);
   for (const s of sessions) {
     const v = liveView(s, t, settings.prediction_enabled);
     if (v.done) {
