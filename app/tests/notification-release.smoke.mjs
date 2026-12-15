@@ -134,17 +134,20 @@ try {
   await card.getByRole('button', { name: '啟用這支裝置', exact: true }).click();
   await allowPermission();
   await card.getByText('已綁定目前帳號', { exact: true }).waitFor({ timeout: 60000 });
-  const cdp = await page.context().newCDPSession(page);
-  const cookies = (await cdp.send('Network.getCookies', { urls: [origin + '/'] })).cookies;
-  const cookie = cookies.map(item => `${item.name}=${item.value}`).join('; ');
   const devices = await page.evaluate(async () => (await (await fetch('/api/v1/auth/notifications')).json()).devices);
   assert.equal(devices.length, 1);
   shell('input', 'keyevent', '3');
-  const sent = await fetch(origin + '/api/v1/auth/notifications/test', {
-    method: 'POST', headers: { Cookie: cookie, 'X-CSRF-Token': currentSession.csrfToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ device_id: devices[0].id }),
-  });
-  assert.equal(sent.status, 202);
+  const sentStatus = await page.evaluate(async ({ deviceId, expectedUserId }) => {
+    const current = await (await fetch('/api/v1/auth/me', { cache: 'no-store', credentials: 'include' })).json();
+    if (current.user?.id !== expectedUserId || !current.csrfToken) return 401;
+    const response = await fetch('/api/v1/auth/notifications/test', {
+      method: 'POST', cache: 'no-store', credentials: 'include',
+      headers: { 'X-CSRF-Token': current.csrfToken, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_id: deviceId }),
+    });
+    return response.status;
+  }, { deviceId: devices[0].id, expectedUserId: userId });
+  assert.equal(sentStatus, 202);
   let received = false;
   for (let attempt = 0; attempt < 60; attempt++) {
     const jobs = database(`const rows=await dbClient.sql\`SELECT o.id,o.status,o.last_error FROM app_notification_outbox o JOIN users u ON u.id=o.user_id WHERE u.id=\${input.id} AND u.username=\${input.username} AND o.kind='test'\`; console.log("SMOKE_RESULT="+JSON.stringify(rows));`, { id: userId });

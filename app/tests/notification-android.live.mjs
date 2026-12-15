@@ -36,14 +36,32 @@ function shell(...args) {
 }
 async function tapNative({ resourceSuffix, text }) {
   for (let attempt = 0; attempt < 10; attempt++) {
+    if (text) shell('cmd', 'statusbar', 'expand-notifications');
     shell('uiautomator', 'dump', '/sdcard/notification-qa-window.xml');
     const xml = shell('cat', '/sdcard/notification-qa-window.xml');
-    const nodes = xml.match(/<node\s[^>]*>/g) ?? [];
-    const node = nodes.find(item => resourceSuffix
-      ? item.includes(resourceSuffix + '"') : item.includes('text="' + text + '"'));
-    const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+    const selection = JSON.parse(execFileSync('python3', ['-c', `
+import json,sys,xml.etree.ElementTree as ET
+value=json.load(sys.stdin); root=ET.fromstring(value['xml'])
+parents={child:parent for parent in root.iter() for child in parent}
+for node in root.iter():
+    match=node.get('resource-id','').endswith(value['resourceSuffix']) if value.get('resourceSuffix') else node.get('text')==value.get('text')
+    if not match: continue
+    if value.get('resourceSuffix') or node.get('resource-id') in ['android:id/text','android:id/big_text']:
+        print(json.dumps({'bounds':node.get('bounds'),'expand':False}));sys.exit(0)
+    ancestor=node
+    while ancestor is not None:
+        if ancestor.get('resource-id','').endswith('/notification_children_container'):
+            button=next((item for item in ancestor.iter() if item.get('resource-id','').endswith('/expand_button')),None)
+            if button is not None and button.get('content-desc','').lower() in ['expand','展開']:
+                print(json.dumps({'bounds':button.get('bounds'),'expand':True}));sys.exit(0)
+            break
+        ancestor=parents.get(ancestor)
+print('null')
+`], { input: JSON.stringify({ xml, resourceSuffix, text }), encoding: 'utf8', timeout: 5000 }));
+    const bounds = selection?.bounds?.match(/\[(\d+),(\d+)\]\[(\d+),(\d+)\]/);
     if (bounds) {
       shell('input', 'tap', String(Math.floor((Number(bounds[1]) + Number(bounds[3])) / 2)), String(Math.floor((Number(bounds[2]) + Number(bounds[4])) / 2)));
+      if (selection.expand) { await new Promise(resolve => setTimeout(resolve, 300)); continue; }
       return;
     }
     await new Promise(resolve => setTimeout(resolve, 200));
@@ -129,10 +147,11 @@ try {
     await recordSuitableWeather(true,day);await recordSuitableWeather(true,day);
   `, { username: credentials.username, clipName: `Live QA ${suffix}` });
   shell('input', 'keyevent', '3');
-  let kinds = [];
+  let kinds = [], weatherEventId;
   for (let attempt = 0; attempt < 90; attempt++) {
     const jobs = database(`const rows=await dbClient.sql\`SELECT o.id,o.kind,o.status,o.last_error FROM app_notification_outbox o JOIN users u ON u.id=o.user_id WHERE u.username=\${input.username}\`; console.log("QA_RESULT="+JSON.stringify(rows));`, { username: credentials.username });
     const keys = shell('cmd', 'notification', 'list');
+    weatherEventId = jobs.find(job => job.kind === 'weather')?.id;
     kinds = jobs.filter(job => ['dry','weather'].includes(job.kind) && job.status === 'sent' && keys.includes(job.id)).map(job => job.kind).sort();
     if (kinds.length === 2) break;
     if (jobs.some(job => job.status === 'failed')) throw new Error('Synthetic event delivery failed');
@@ -142,9 +161,15 @@ try {
   results.push('owned synthetic dry and weather events received once despite duplicate enqueue');
   stage = 'dry-notification-route';
   shell('cmd', 'statusbar', 'expand-notifications');
-  await tapNative({ text: '有新的晾衣提醒，請開啟應用程式查看。' });
+  await Promise.all([
+    page.waitForEvent('framenavigated', frame => frame === page.mainFrame() && frame.url().startsWith(origin)),
+    tapNative({ text: '有新的晾衣提醒，請開啟應用程式查看。' }),
+  ]);
   await page.waitForURL(origin + '/');
   stage = 'weather-notification-route';
+  await page.waitForLoadState('networkidle');
+  assert.ok(weatherEventId);
+  assert.equal(shell('cmd', 'notification', 'list').includes(weatherEventId), true, 'Unread weather notification must survive same-account rebind');
   shell('cmd', 'statusbar', 'expand-notifications');
   await tapNative({ text: '有新的天氣提醒，請開啟應用程式查看。' });
   await page.waitForURL(origin + '/weather');
@@ -165,7 +190,7 @@ try {
   console.log(JSON.stringify({ passed: results, realFcmKinds: ['test','dry','weather'], productionChanged: false }, null, 2));
 } catch (error) {
   const uiErrors = page ? await page.locator('.ui-note--error').allTextContents().catch(() => []) : [];
-  console.error(JSON.stringify({ failedStage: stage, errorType: error.name, uiErrors }));
+  console.error(JSON.stringify({ failedStage: stage, errorType: error.name, message: String(error.message).replaceAll(credentials.password, '<redacted>'), uiErrors }));
   process.exitCode = 1;
 } finally {
   clearTimeout(watchdog);
