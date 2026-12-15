@@ -82,3 +82,12 @@ auth-state/
 /training-candidates/
 # This reviewed archive contains model artifacts only, never source photos.
 !web/public/models/garment-v1/model.zip
+
+# Android build products and private signing material
+.gradle/
+android/local.properties
+android/artifacts/
+*.apk
+*.aab
+*.jks
+*.keystore
