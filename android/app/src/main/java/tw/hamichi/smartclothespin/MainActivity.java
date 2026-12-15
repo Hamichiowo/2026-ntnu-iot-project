@@ -88,6 +88,7 @@ public final class MainActivity extends ComponentActivity {
     private Uri cameraUri;
     private byte[] downloadBytes;
     private boolean downloadBusy;
+    private NotificationBridge notifications;
 
     private final ActivityResultLauncher<Intent> picker = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -138,6 +139,7 @@ public final class MainActivity extends ComponentActivity {
     @Override public void onCreate(Bundle state) {
         SplashScreen.installSplashScreen(this);
         super.onCreate(state);
+        notifications = new NotificationBridge(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         cleanCameraCache();
         if (state != null && navigation.isTrusted(state.getString("page"))) lastUrl = state.getString("page");
@@ -157,6 +159,13 @@ public final class MainActivity extends ComponentActivity {
             }
         });
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(webView, "ClothespinNotifications",
+                    Collections.singleton(navigation.origin()), (view, message, origin, mainFrame, reply) -> {
+                        if (!mainFrame || destroyed || view != webView || !navigation.isTrusted(origin.toString())
+                                || !navigation.isTrusted(view.getUrl())
+                                || message.getType() != WebMessageCompat.TYPE_STRING) return;
+                        notifications.receive(message.getData(), reply);
+                    });
             WebViewCompat.addWebMessageListener(webView, "ClothespinFiles", Collections.singleton(navigation.origin()),
                     (view, message, sourceOrigin, isMainFrame, reply) -> {
                         if (destroyed || view != webView || !isMainFrame
@@ -175,7 +184,8 @@ public final class MainActivity extends ComponentActivity {
                 showError(R.string.offline_title, R.string.download_failed);
                 return;
             }
-            webView.loadUrl(lastUrl);
+            String notificationUrl = notificationUrl(getIntent());
+            webView.loadUrl(notificationUrl == null ? lastUrl : notificationUrl);
         } else {
             showWebViewUpdate();
         }
@@ -185,6 +195,26 @@ public final class MainActivity extends ComponentActivity {
         updateRequired = true;
         showError(R.string.webview_update_title, R.string.webview_update_message);
         retry.setText(R.string.webview_update);
+    }
+
+    private String notificationUrl(Intent intent) {
+        if (intent == null || !"tw.hamichi.smartclothespin.NOTIFICATION".equals(intent.getAction())) return null;
+        String path = intent.getStringExtra("notification_path");
+        NotificationState state = NotificationState.get(this);
+        synchronized (state) {
+            if (!state.enabled() || !state.permission() || !NotificationPolicy.route(path)
+                    || state.prefs.getLong("user", 0) <= 0
+                    || state.prefs.getLong("user", 0) != intent.getLongExtra("notification_user", -1)
+                    || !state.prefs.getString("device", "").equals(intent.getStringExtra("notification_device"))) return null;
+            return navigation.origin() + path;
+        }
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String url = notificationUrl(intent);
+        if (url != null && webView != null) webView.loadUrl(url);
     }
 
     private void createLayout() {
@@ -276,6 +306,7 @@ public final class MainActivity extends ComponentActivity {
                 return true;
             }
             @Override public void onPageStarted(WebView view, String url, Bitmap icon) {
+                notifications.navigation();
                 if (!navigation.isTrusted(url)) return;
                 lastUrl = url;
                 mainFrameFailed = false;
@@ -488,6 +519,7 @@ public final class MainActivity extends ComponentActivity {
         if (webView != null) webView.onResume();
     }
     @Override protected void onDestroy() {
+        if (notifications != null) notifications.navigation();
         destroyed = true;
         finishFileChoice(null);
         downloadBytes = null;
