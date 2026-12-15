@@ -53,7 +53,12 @@ services:
       CLOTHES_MQTT_TOPIC: ${CLOTHES_MQTT_TOPIC:-}
       CLOTHES_AIRBOX_ID: ${CLOTHES_AIRBOX_ID:-}
       # Port the clips use to download firmware updates from this host (nginx in the web container).
-      FIRMWARE_HTTP_PORT: ${WEB_PORT:-8088}
+      FIRMWARE_HTTP_HOST: ${FIRMWARE_HTTP_HOST:-}
+      FIRMWARE_HTTP_PORT: ${FIRMWARE_HTTP_PORT:-${WEB_PORT:-8088}}
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_SERVICE_ACCOUNT_FILE: /run/secrets/fcm/service-account.json
+      FCM_TOKEN_ENCRYPTION_KEY: ${FCM_TOKEN_ENCRYPTION_KEY:-}
+      LINE_BOT_TOKEN_ENCRYPTION_KEY: ${LINE_BOT_TOKEN_ENCRYPTION_KEY:-}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       CWA_API_KEY: ${CWA_API_KEY:-}
       PORT: 3000
@@ -64,6 +69,8 @@ services:
       postgres:
         condition: service_healthy
 
+    volumes:
+      - ${FCM_CREDENTIALS_DIR:-./private/fcm}:/run/secrets/fcm:ro
     networks: [default, candidate_scan]
 
   web:

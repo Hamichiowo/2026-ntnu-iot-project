@@ -33,6 +33,7 @@ Thumbs.db
 Icon?
 
 .env
+.env.*
 .env.local
 .env.*.local
 !.env.example
@@ -45,6 +46,7 @@ tmp/
 build/
 dist/
 node_modules/
+*.tsbuildinfo
 *.tmp
 *.log
 *.zip
@@ -91,3 +93,11 @@ android/artifacts/
 *.aab
 *.jks
 *.keystore
+
+# Provider credentials/config are provisioned privately, never committed.
+android/app/google-services.json
+android/app/src/**/google-services.json
+**/*firebase-adminsdk*.json
+**/service-account*.json
+signing.env
+/private/
