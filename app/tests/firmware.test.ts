@@ -40,6 +40,22 @@ describe('Firmware messages', () => {
       sha: SHA, size: 1105920, port: 8088, path: `/api/v1/clothes/firmware/${ID}/image?token=abc`,
     });
   });
+  it('preserves the deployed OTA host override and rejects URLs or control characters', () => {
+    const previous = process.env.FIRMWARE_HTTP_HOST;
+    try {
+      for (const host of ['firmware.example.invalid', '192.0.2.10']) {
+        process.env.FIRMWARE_HTTP_HOST = host;
+        expect(JSON.parse(otaCommand({ id: ID, elf_sha: SHA, size: 100, token: 'fixture' })).host).toBe(host);
+      }
+      for (const host of ['https://firmware.example.invalid', 'host/path', 'host\r\nInjected: yes']) {
+        process.env.FIRMWARE_HTTP_HOST = host;
+        expect(() => otaCommand({ id: ID, elf_sha: SHA, size: 100, token: 'fixture' })).toThrow();
+      }
+    } finally {
+      if (previous === undefined) delete process.env.FIRMWARE_HTTP_HOST;
+      else process.env.FIRMWARE_HTTP_HOST = previous;
+    }
+  });
   it('accepts clip reports and ignores anything else', () => {
     expect(parseFirmwareReport(JSON.stringify({ version: '0.4.0', sha: SHA, state: 'running' })))
       .toEqual({ version: '0.4.0', sha: SHA, state: 'running', progress: 0, target: null, detail: null });
