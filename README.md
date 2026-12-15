@@ -5,6 +5,8 @@
 資料流程為 **ESP32 → MQTT → server 加收到時間 → PostgreSQL → 網頁數值與曲線**，並提供自動晾衣紀錄、乾燥預測與衣物照片辨識。
 帳號與 Session 由 DB 管理；照片只有明確同意後才進入受保護的訓練候選庫，沒有自動重訓或發布。
 
+Android 安裝版與建置／簽署說明見 [docs/ANDROID.md](docs/ANDROID.md)。Web 與 App 登入後都預設顯示完整功能；使用同一套 REST 與 WebSocket，不另開原生資料通道。
+
 ## 目錄
 
 - [需要的軟體](#需要的軟體)
