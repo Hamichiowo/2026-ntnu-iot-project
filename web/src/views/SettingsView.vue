@@ -9,6 +9,9 @@
 
       <div class="card"><h3 class="section-title">訓練候選照片</h3><p class="switch-note">查看自己提供的照片；管理員可審核。核准不會自動更新模型。</p><router-link to="/training-candidates" class="ui-btn">開啟候選資料庫</router-link></div>
       <SecurityPanel />
+      <LineBotSettingsPanel v-if="!transitioning" :key="`line-${user?.id}-${sessionVersion}`" />
+      <NotificationSettingsPanel v-if="!transitioning" :key="`notifications-${user?.id}-${sessionVersion}`" />
+      <NotificationOwnershipPanel v-if="isAdministrator && !transitioning" :key="`owners-${user?.id}-${sessionVersion}`" />
       <UserManagementPanel v-if="isAdministrator" />
       <!-- Demo data -->
       <div class="card">
@@ -143,10 +146,13 @@
 </template>
 
 <script setup lang="ts">
+import LineBotSettingsPanel from '../components/settings/LineBotSettingsPanel.vue';
+import NotificationSettingsPanel from '../components/settings/NotificationSettingsPanel.vue';
+import NotificationOwnershipPanel from '../components/settings/NotificationOwnershipPanel.vue';
 import SecurityPanel from '../components/auth/SecurityPanel.vue';
 import UserManagementPanel from '../components/auth/UserManagementPanel.vue';
 import { useAuth } from '../composables/useAuth';
-const { isAdministrator } = useAuth();
+const { isAdministrator, user, sessionVersion, transitioning } = useAuth();
 import { computed, ref, onMounted } from 'vue';
 import { useClothesMock } from '../composables/useClothesMock';
 import { useSettings } from '../composables/useSettings';
@@ -239,10 +245,11 @@ onMounted(() => {
 
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   gap: 20px;
 }
 
+.settings-grid > .card { min-width: 0; }
 .card--wide { grid-column: 1 / -1; }
 
 .section-title {

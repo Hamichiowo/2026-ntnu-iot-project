@@ -26,6 +26,8 @@ const routes = [
   // 舊網址
   { path: '/air', redirect: '/devices' },
   { path: '/overview', redirect: '/' },
+  // Stable destination accepted by the Android notification allowlist.
+  { path: '/clothes', redirect: '/' },
 ];
 
 export const router = createRouter({

@@ -39,7 +39,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { useAuth } from '../../composables/useAuth';
+import { endCurrentSession, useAuth } from '../../composables/useAuth';
 import { apiRequest } from '../../api/client';
 import { formatTime } from '../../utils/format';
 
@@ -64,31 +64,36 @@ function deviceName(value: string) {
   if (/mobile|android|iphone/i.test(value)) return '行動裝置';
   return '瀏覽器工作階段';
 }
+async function endAndLeave(operation: () => Promise<unknown>) {
+  const result = await endCurrentSession(operation);
+  if (!result.nativeConfirmed) alert('伺服器已撤銷登入，但無法確認本機通知已清除；請檢查系統通知設定。');
+  location.assign('/login');
+}
 async function changePassword() {
   message.value = ''; failed.value = false;
   if (password.next !== password.confirm) { message.value = '兩次輸入的新密碼不一致'; failed.value = true; return; }
   busy.value = true;
   try {
-    await apiRequest('/auth/change-password', {
-      method: 'POST',
-      body: { current_password: password.current, password: password.next },
-    });
-    location.assign('/login');
+    const body = { current_password: password.current, password: password.next };
+    await endAndLeave(() => apiRequest('/auth/change-password', { method: 'POST', body }));
   } catch (error) { message.value = (error as Error).message; failed.value = true; }
   finally { busy.value = false; password.current = ''; password.next = ''; password.confirm = ''; }
 }
 async function revoke(session: SessionInfo) {
   busy.value = true; message.value = '';
   try {
-    await apiRequest(`/auth/sessions/${session.id}`, { method: 'DELETE' });
-    if (session.current) location.assign('/login'); else await loadSessions();
+    if (session.current) await endAndLeave(() => apiRequest(`/auth/sessions/${session.id}`, { method: 'DELETE' }));
+    else {
+      await apiRequest(`/auth/sessions/${session.id}`, { method: 'DELETE' });
+      await loadSessions();
+    }
   } catch (error) { message.value = (error as Error).message; failed.value = true; }
   finally { busy.value = false; }
 }
 async function logoutAll() {
   if (!confirm('要撤銷這個帳號的所有登入嗎？')) return;
   busy.value = true;
-  try { await apiRequest('/auth/logout-all', { method: 'POST' }); location.assign('/login'); }
+  try { await endAndLeave(() => apiRequest('/auth/logout-all', { method: 'POST' })); }
   catch (error) { message.value = (error as Error).message; failed.value = true; busy.value = false; }
 }
 onMounted(loadSessions);

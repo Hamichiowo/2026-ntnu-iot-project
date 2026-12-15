@@ -15,10 +15,12 @@
 <script setup lang="ts">
 import { candidateNotice } from './composables/useTrainingCandidates';
 import NavBar from './components/NavBar.vue';
+import { usePushNotifications } from './composables/usePushNotifications';
 import './composables/useTheme';
 import { useRoute } from 'vue-router';
 
 const route = useRoute();
+usePushNotifications();
 </script>
 
 <style>
