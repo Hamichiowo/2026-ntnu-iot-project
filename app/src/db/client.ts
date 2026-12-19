@@ -58,13 +58,13 @@ export class DBClient {
 export const dbClient = new DBClient();
 
 // Set by db/schema once each group's tables exist (CREATE TABLE IF NOT EXISTS on startup).
-export const schemaReady = { clothes: false, drying: false, firmware: false, calibration: false, settings: false, weather: false, prediction: false, detection: false };
+export const schemaReady = { clothes: false, drying: false, firmware: false, calibration: false, settings: false, weather: false, prediction: false, detection: false, claims: false };
 export type SchemaPart = keyof typeof schemaReady;
 
 const PART_NAMES: Record<SchemaPart, string> = {
   clothes: 'Clothes database', drying: 'Drying database', firmware: 'Firmware database',
   calibration: 'Calibration database', settings: 'Settings database', weather: 'Weather database',
-  prediction: 'Prediction database', detection: 'Dry detection database',
+  prediction: 'Prediction database', detection: 'Dry detection database', claims: 'Clip claim database',
 };
 
 // The connection for a repository; throws DbUnavailableError (→ 503) when there is no database, or

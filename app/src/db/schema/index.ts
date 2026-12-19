@@ -1,6 +1,7 @@
 // Every table the app creates on startup (CREATE TABLE IF NOT EXISTS, so new and old databases both
 // work). The MAPS tables (devices, sensor_data, device_configs) come from db/init.sql. A copy of each
 // change also goes to db/migrations/.
+import { ensureClaimsSchema } from './claims.schema';
 import { ensureClothesSchema } from './clothes.schema';
 import { ensureCalibrationSchema, ensureDetectionSchema, ensureDryingSchema } from './drying.schema';
 import { ensureFirmwareSchema } from './firmware.schema';
@@ -8,7 +9,7 @@ import { ensurePredictionSchema } from './prediction.schema';
 import { ensureSettingsSchema } from './settings.schema';
 import { ensureWeatherSchema } from './weather.schema';
 
-export { ensureClothesSchema, ensureCalibrationSchema, ensureDetectionSchema, ensureDryingSchema, ensureFirmwareSchema, ensurePredictionSchema, ensureSettingsSchema, ensureWeatherSchema };
+export { ensureClaimsSchema, ensureClothesSchema, ensureCalibrationSchema, ensureDetectionSchema, ensureDryingSchema, ensureFirmwareSchema, ensurePredictionSchema, ensureSettingsSchema, ensureWeatherSchema };
 
 // In dependency order: clothes_raw must exist before the subscriber starts and before clips adds
 // clothes_raw.clip_id; firmware and calibrations refer to clips; the predictor's tables refer to
@@ -16,6 +17,8 @@ export { ensureClothesSchema, ensureCalibrationSchema, ensureDetectionSchema, en
 export async function ensureAllSchemas(): Promise<void> {
   await ensureClothesSchema();
   await ensureDryingSchema();
+  // Unclaimed devices and the claim secret (new clips are added by scanning their QR sticker).
+  await ensureClaimsSchema();
   await ensureFirmwareSchema();
   await ensureCalibrationSchema();
   // Sessions without a garment, the two dry stages and the notices (automatic dryness detection).

@@ -125,7 +125,7 @@ upload:
 | `MAPS/<id>/online` | 盒子 → server | 1 | 是 | 連上時送 `true`；斷線時由 LWT（遺囑訊息）或正常關閉送 `false` |
 | `MAPS/<id>/command` | server → 盒子 | 1 | 只有 `set_config` 會 retain | 遠端指令 |
 
-`<id>` 是盒子的 device ID，也是盒子的 MQTT client ID。app 訂閱 `MAPS/+/sensor`、`MAPS/+/status`、`MAPS/+/online` 、`clothes/+/raw` 和 `clothes/+/fw`。衣夾的 `<id>` 是 ESP32 的 Wi-Fi MAC（12 碼大寫十六進位），伺服器不用先知道，收到第一筆就自動註冊。
+`<id>` 是盒子的 device ID，也是盒子的 MQTT client ID。app 訂閱 `MAPS/+/sensor`、`MAPS/+/status`、`MAPS/+/online` 、`clothes/+/raw` 和 `clothes/+/fw`。衣夾的 `<id>` 是 ESP32 的 Wi-Fi MAC（12 碼大寫十六進位），伺服器不用先知道；收到第一筆會列成「還沒新增」，掃衣夾的 QR 貼紙認領後才開始存資料（AGENTS.md）。
 
 `clothes/<id>/raw` 的格式見 [README 的 MQTT 約定](../README.md#mqtt-約定)。MAPS 的 payload 範例：
 

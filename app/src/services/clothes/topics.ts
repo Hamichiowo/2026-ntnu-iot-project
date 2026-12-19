@@ -1,7 +1,7 @@
 // Every clip has its own topics, named after its device id (the ESP32's Wi-Fi MAC, 12 hex digits):
 //   clothes/<id>/raw  readings        clothes/<id>/ota  update command        clothes/<id>/fw  firmware report
-// The server subscribes with a wildcard, so a new clip needs no setting here: its first message
-// registers it (clips.repo clipIdForDevice).
+// The server subscribes with a wildcard, so a new clip needs no setting here: its first message lists
+// it as unclaimed, and it is added by scanning its QR sticker (services/clothes/claims.service.ts).
 export const isDeviceId = (value: unknown): value is string => typeof value === 'string' && /^[0-9A-F]{12}$/.test(value);
 export const clipTopic = (deviceId: string, kind: 'raw' | 'ota' | 'fw') => `clothes/${deviceId}/${kind}`;
 export const CLIP_TOPICS = ['clothes/+/raw', 'clothes/+/fw'];

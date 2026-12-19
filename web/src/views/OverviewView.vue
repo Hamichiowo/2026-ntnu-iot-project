@@ -9,6 +9,10 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
               <span>新增</span>
             </router-link>
+            <router-link to="/claim" class="ui-btn head-btn add-btn" title="掃描衣夾上的 QR code 新增衣夾">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
+              <span>新增衣夾</span>
+            </router-link>
           </div>
           <!-- 開發者模式: look at the sky in other weather / times of day (only this view; nothing is saved) -->
           <div v-if="devMode" class="sky-preview" aria-label="預覽天空背景">
@@ -88,8 +92,8 @@
                 </div>
               </div>
               <div v-if="alerts.length" role="status" aria-live="polite" class="alert-slot">
-                <component :is="alerts[0].notice ? 'button' : 'div'" v-if="alerts.length" :type="alerts[0].notice ? 'button' : undefined"
-                  class="alert" :class="{ 'alert--notice': alerts[0].notice }" @click="alerts[0].notice && openNotice(alerts[0].notice)">
+                <component :is="alerts[0].open ? 'button' : 'div'" v-if="alerts.length" :type="alerts[0].open ? 'button' : undefined"
+                  class="alert" :class="{ 'alert--notice': alerts[0].open }" @click="alerts[0].open?.()">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z" :stroke="palette.wa" stroke-width="2" stroke-linejoin="round" /><path d="M12 10v5M12 18h.01" :stroke="palette.wa" stroke-width="2" stroke-linecap="round" /></svg>
                   <span class="alert-text">{{ alerts[0].msg }}<strong class="wa-tx">{{ alerts[0].action }}</strong><span v-if="alerts.length > 1" class="more">（另有 {{ alerts.length - 1 }} 則提醒）</span></span>
                 </component>
@@ -122,7 +126,8 @@
             <!-- A hang the clip saw in its first 40 minutes (clips.pending_hang_at): recording, not a session yet. -->
             <div v-if="pendingHangs.length" class="idle-intro">
               <h2 class="idle-title">偵測到掛上衣服，確認中</h2>
-              <p class="muted-2">{{ pendingHangs[0].name }} 從 {{ clock(pendingHangs[0].pendingHangAt!) }} 開始記錄。前 40 分鐘在確認是不是濕衣服，確認後會自動開始晾衣，再選擇是哪件衣物就好（不選也可以）。</p>
+              <p class="muted-2">{{ pendingHangs[0].name }} 從 {{ clock(pendingHangs[0].pendingHangAt!) }} 開始記錄。前 40 分鐘在確認是不是濕衣服，確認後會自動開始晾衣；知道是哪件衣物的話，現在選好就直接開始（從 {{ clock(pendingHangs[0].pendingHangAt!) }} 算起）。</p>
+              <router-link :to="{ path: '/start', query: { clip: pendingHangs[0].id } }" class="ui-btn ui-btn--primary ui-btn--lg">選擇衣物並開始</router-link>
             </div>
             <div v-else class="idle-intro">
               <h2 class="idle-title">目前沒有在晾的衣服</h2>
@@ -137,10 +142,10 @@
             </div>
             <WeatherNow :now="mock.now.value" show-problem />
             <!-- Drying notices (e.g. a record that ended by itself) also show while nothing is drying. -->
-            <div v-if="noticeAlerts.length" role="status" aria-live="polite" class="alert-slot">
-              <button type="button" class="alert alert--notice" @click="openNotice(noticeAlerts[0].notice)">
+            <div v-if="idleAlerts.length" role="status" aria-live="polite" class="alert-slot">
+              <button type="button" class="alert alert--notice" @click="idleAlerts[0].open()">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z" :stroke="palette.wa" stroke-width="2" stroke-linejoin="round" /><path d="M12 10v5M12 18h.01" :stroke="palette.wa" stroke-width="2" stroke-linecap="round" /></svg>
-                <span class="alert-text">{{ noticeAlerts[0].msg }}<strong class="wa-tx">{{ noticeAlerts[0].action }}</strong><span v-if="noticeAlerts.length > 1" class="more">（另有 {{ noticeAlerts.length - 1 }} 則提醒）</span></span>
+                <span class="alert-text">{{ idleAlerts[0].msg }}<strong class="wa-tx">{{ idleAlerts[0].action }}</strong><span v-if="idleAlerts.length > 1" class="more">（另有 {{ idleAlerts.length - 1 }} 則提醒）</span></span>
               </button>
             </div>
           </div>
@@ -431,7 +436,8 @@ const realNote = computed(() => settings.prediction_enabled
 
 // Drying notices (useNotices.ts) come first; a click opens what they are about and marks them read.
 const { notices, markRead } = useNotices();
-const noticeAlerts = computed(() => notices.value.map((n) => ({ ...noticeText(n), notice: n })));
+const noticeAlerts = computed(() => notices.value.map((n) => ({ ...noticeText(n), open: () => openNotice(n) })));
+const idleAlerts = noticeAlerts;
 function openNotice(n: Notice) {
   void markRead(n.id);
   void router.push(noticeLink(n));
@@ -439,7 +445,7 @@ function openNotice(n: Notice) {
 const alerts = computed(() => {
   const c = cur.value;
   if (!c) return [];
-  const out: { msg: string; action: string; notice?: Notice }[] = [...noticeAlerts.value];
+  const out: { msg: string; action: string; open?: () => void }[] = [...noticeAlerts.value];
   for (const h of pendingHangs.value) out.push({ msg: `${h.name} 偵測到掛上衣服，`, action: '確認中，40 分鐘內會自動開始晾衣' });
   // The weather is demo data, so it only warns about demo sessions.
   const w = c.session.demo ? demoWeather.value : null;

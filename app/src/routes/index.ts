@@ -2,6 +2,7 @@
 // /api/v1: every sub-route mounted in one place.
 //   /auth  /devices  /settings  /weather  /system/{health,stats}
 //   /clothes            latest, history, export, airboxes
+//   /clothes/claims     (adding a clip with its QR sticker)
 //   /clothes/clips      /clothes/garments   /clothes/sessions   /clothes/demo   /clothes/firmware
 //   /clothes/prediction (status and retrain requests of the predictor service)
 //   /clothes/notices    (what the dryness detection tells the user)
@@ -16,6 +17,7 @@ import type { AppEnv } from '../middleware/error';
 import { mqttPublisher } from '../services/mqtt/publisher';
 import { mqttSubscriber } from '../services/mqtt/subscriber';
 import { authRoute } from './auth.route';
+import { claimsRoute } from './claims.route';
 import { clipsRoute } from './clips.route';
 import { clothesRoute } from './clothes.route';
 import { devicesRoute } from './devices.route';
@@ -31,6 +33,7 @@ import { weatherRoute } from './weather.route';
 export const clothesApi = new Hono<AppEnv>()
   .route('/', clothesRoute)
   .route('/clips', clipsRoute)
+  .route('/claims', claimsRoute)
   .route('/garments', garmentsRoute)
   .route('/sessions', sessionsRoute)
   .route('/demo', demoRoute)

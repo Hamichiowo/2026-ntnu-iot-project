@@ -13,6 +13,7 @@
           <span class="status" :class="`status--${status.tone}`"><i></i>{{ status.label }}</span>
           <span v-if="device.live" class="conn muted">{{ connectionText }}</span>
         </div>
+        <button v-if="device.live" type="button" class="ui-btn ui-btn--ghost remove" @click="removeClip">移除衣夾</button>
         <div v-if="device.demo" role="group" aria-label="預測使用的感測法" class="method">
           <span class="muted">預測使用</span>
           <div class="ui-seg">
@@ -187,7 +188,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import DemoTag from '../components/clothes/DemoTag.vue';
 import RawCharts from '../components/clothes/RawCharts.vue';
 import { useRangeSelect, type Picked } from '../composables/useRangeSelect';
@@ -209,7 +210,14 @@ const {
   mode, customStart, customEnd, rangeError, range, applyCustom,
 } = data;
 
+const router = useRouter();
 const device = computed(() => mock.clipById(String(route.params.id)));
+// Only unbinds it (server keeps its readings and records); scanning its QR again brings it back.
+async function removeClip() {
+  const d = device.value;
+  if (!d || !window.confirm(`從帳號移除「${d.name}」？\n\n以前的晾衣紀錄和感測資料會保留。之後要再用，掃描衣夾上的 QR code 就會回來。`)) return;
+  if (await mock.removeDevice(d.id) !== null) void router.push('/');
+}
 const serverClip = computed(() => dryingState.clips.value.find((c) => c.id === device.value?.id) ?? null);
 // The live readings and curves on this page are those of this clip.
 watch(() => device.value?.live ? device.value.id : null, (id) => selectClip(id), { immediate: true });

@@ -115,7 +115,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import GarmentFigure from '../components/clothes/GarmentFigure.vue';
 import GarmentForm from '../components/clothes/GarmentForm.vue';
 import DemoTag from '../components/clothes/DemoTag.vue';
@@ -131,6 +131,7 @@ import { useSettings } from '../composables/useSettings';
 import { randomSeed, tauForDryness } from '../utils/demoSensor';
 
 const router = useRouter();
+const route = useRoute();
 const { palette } = useTheme();
 useClothesLive();
 const mock = useClothesMock({ fullHistory: true });  // every record, not just the recent ones
@@ -161,6 +162,20 @@ const clipOptions = computed(() => mock.devices.value
   })
   .sort((a, b) => Number(b.status.online) - Number(a.status.online)));
 const clip = computed(() => clipId.value ? mock.clipById(clipId.value) : undefined);
+// From 確認中 on the overview (/start?clip=…): that clip is chosen, go straight to the garment.
+const askedClip = typeof route.query.clip === 'string' ? route.query.clip : null;
+if (askedClip) {
+  // Once, as soon as the clip is in the list (it may still be loading); later list updates leave
+  // the chosen clip and step alone.
+  const pick = (options: typeof clipOptions.value) => {
+    if (!options.some((o) => o.device.id === askedClip)) return false;
+    clipId.value = askedClip; step.value = 2;
+    return true;
+  };
+  if (!pick(clipOptions.value)) {
+    const stop = watch(clipOptions, (options) => { if (pick(options)) stop(); });
+  }
+}
 
 // A real clip only takes real garments and a demo clip only demo ones (the server enforces it too).
 const sameKind = computed(() => mock.state.garments.filter((g) => g.demo === (clip.value?.demo ?? false)));

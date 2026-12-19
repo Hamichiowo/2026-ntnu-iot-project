@@ -22,7 +22,7 @@ export async function listNotices(unreadOnly: boolean, limit: number): Promise<N
     JOIN drying_sessions s ON s.id = n.session_id
     JOIN clips c ON c.id = n.clip_id
     LEFT JOIN garments g ON g.id = s.garment_id
-    WHERE NOT ${unreadOnly} OR n.read_at IS NULL
+    WHERE (NOT ${unreadOnly} OR n.read_at IS NULL) AND c.removed_at IS NULL
     ORDER BY n.created_at DESC, n.id DESC LIMIT ${limit}`;
 }
 

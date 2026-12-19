@@ -42,7 +42,7 @@ export async function firmwareOverview() {
 export async function realClipsWithFirmware(): Promise<Array<{ id: string; device_id: string | null; elf_sha: string | null }>> {
   return requireSql('firmware')`
     SELECT c.id, c.device_id, f.elf_sha FROM clips c LEFT JOIN clip_firmware f ON f.clip_id = c.id
-    WHERE NOT c.is_demo`;
+    WHERE NOT c.is_demo AND c.removed_at IS NULL`;
 }
 
 // Replaces the clip's update under way (if any) with a new queued job.

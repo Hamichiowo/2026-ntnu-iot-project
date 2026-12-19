@@ -31,7 +31,7 @@ ESP32 智慧衣夾 → MQTT → 後端加上收到時間 → PostgreSQL → 網�
 
 ### MQTT 約定（衣夾）
 - 每支衣夾有自己的裝置 id（ESP32 的 Wi-Fi MAC，12 碼大寫十六進位，例如 `FC012CD245E0`），topic 由 id 組成：`clothes/<id>/raw`（資料）、`clothes/<id>/ota`（更新指令）、`clothes/<id>/fw`（韌體回報）。
-- 後端用萬用字元訂閱，**新衣夾不用在伺服器設定任何東西**：第一筆訊息就會註冊（`clips.repo.ts` 的 `clipIdForDevice`）。第一個出現的 id 接手還沒有裝置的衣夾-01，之後的 id 自動新增一支（名稱可在網頁改）。
+- 後端用萬用字元訂閱，伺服器不用先知道衣夾的 id，但**新衣夾要掃 QR 貼紙認領才會加入**（`services/clothes/claims.service.ts`、`routes/claims.route.ts`）：還沒認領的 id 只記在 `unclaimed_devices`（第一筆訊息送一次 `drying_changed`，`entity: 'clip'`、`id: null`），**讀值不存**。認領碼 = HMAC-SHA256(`clip_claim_secret.secret`, device id) 取 8 碼（不含 0/O/1/I），不用每支存、也不用寫進韌體；換一個資料庫認領碼就不同。設備頁「新增衣夾」印貼紙（QR 內容是印的那個網址的 `/claim?d=<id>&c=<碼>`，`web/src/utils/claimQr.ts`，用 `uqr` 產生），掃描後登入、在 `/claim`（`views/ClaimView.vue`）按新增。認領時接手還沒有裝置的衣夾-01（新資料庫），不然新增一支 `衣夾-NN` 或用填的名稱（`clips.repo.ts` 的 `claimDevice`）。總覽（首頁）右上有「＋ 新增衣夾」（`/claim` 沒帶參數：提示用手機相機掃 QR，掃不到再輸入編號和認領碼）。新增一定由帳號主動掃描或輸入，總覽不會跳「發現新衣夾」；還沒新增的衣夾只列在設備頁（`composables/useUnclaimed.ts`），用來印貼紙。實體衣夾可以在衣夾頁或設備頁「移除」：只設 `clips.removed_at`（清單不再顯示、裝置回到未新增），讀值、晾衣紀錄、校正都保留，正在晾衣時不能移除；再掃同一支的 QR 會把原本的衣夾連同紀錄找回來。已經有 `device_id` 的衣夾不受影響。
 - `clothes/<id>/raw` **約每分鐘一筆**（有人碰衣夾時每 10 秒），QoS 1，`retain=false`；兩次回報之間 ESP32 深度睡眠，`hx711_raw` 是 10 次讀值的中位數
 - 超過 3 分鐘沒收到才算資料中斷：後端 `CLIP_STALE_MS`，`/latest` 會回 `stale` 與 `stale_after_ms`，前端照這個值顯示，不要自己寫死秒數
 - 內容 `{"hx711_raw":int|null,"ads1115_raw":int|null,"touch_raw":int|null}`，只接受這三個欄位；讀取失敗傳 `null`

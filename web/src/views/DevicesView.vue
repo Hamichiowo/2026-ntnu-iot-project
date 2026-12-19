@@ -49,13 +49,15 @@
         <div class="dev-foot">
           <code class="mono muted">{{ c.device.topic }}</code>
           <div class="foot-btns">
-            <button v-if="!c.status.online && !c.device.live" type="button" class="ui-btn" @click="removeClip(c.device)">移除</button>
+            <button v-if="c.device.live || !c.status.online" type="button" class="ui-btn" @click="removeClip(c.device)">移除</button>
             <router-link :to="`/clips/${c.device.id}`" class="ui-btn">詳細資料</router-link>
           </div>
         </div>
       </article>
       </div>
     </section>
+
+    <ClipClaimPanel />
 
     <section aria-label="空氣盒子" class="section">
       <div class="row-head">
@@ -124,6 +126,7 @@ import { useClothesLive } from '../composables/useClothesData';
 import { useClothesMock } from '../composables/useClothesMock';
 import DemoTag from '../components/clothes/DemoTag.vue';
 import FirmwareDialog from '../components/clothes/FirmwareDialog.vue';
+import ClipClaimPanel from '../components/clothes/ClipClaimPanel.vue';
 import { FIRMWARE_PHASE, useFirmware } from '../composables/useFirmware';
 import type { ClipReading } from '../composables/useDrying';
 import { ohmText, type Divider } from '../utils/resistance';
@@ -139,8 +142,11 @@ const firmware = useFirmware();
 const fwDialog = ref<InstanceType<typeof FirmwareDialog>>();
 const MIN = 60000;
 
-function removeClip(device: { id: string; name: string }) {
-  if (window.confirm(`移除示範的${device.name}？它的示範晾衣紀錄也會一起刪除，重設示範資料後會回來。`)) void mock.removeDevice(device.id);
+function removeClip(device: { id: string; name: string; live: boolean }) {
+  const text = device.live
+    ? `從帳號移除「${device.name}」？以前的晾衣紀錄和感測資料會保留，掃描衣夾上的 QR code 就會回來。`
+    : `移除示範的${device.name}？它的示範晾衣紀錄也會一起刪除，重設示範資料後會回來。`;
+  if (window.confirm(text)) void mock.removeDevice(device.id);
 }
 
 const clips = computed(() => mock.devices.value.map((device) => {
@@ -152,7 +158,7 @@ const clips = computed(() => mock.devices.value.map((device) => {
 // A real clip that is not sending: never seen, or how long ago it stopped. Server-wide trouble comes first.
 const offlineText = (c: { device: { deviceId: string | null }; status: { latest: ClipReading | null } }) =>
   /異常|尚未連線/.test(connectionText.value) ? connectionText.value
-    : !c.device.deviceId && !c.status.latest ? '等待衣夾第一次連線：設定好衣夾的 Wi-Fi 與 MQTT 主機後會自動出現在這裡'
+    : !c.device.deviceId && !c.status.latest ? '還沒有衣夾：在下面「新增衣夾」印 QR 貼紙，掃描新增後設定好 Wi-Fi 就會出現在這裡'
       : '沒有收到資料，可能沒電、在睡眠中斷線或不在 Wi-Fi 範圍內';
 // Weight in grams once the clip is calibrated, resistance in ohms once it has a divider setting; capacitance stays raw.
 const rawLine = (reading: ClipReading | null, dividers: Divider[], scales: Scale[]) => reading

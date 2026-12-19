@@ -8,6 +8,8 @@ const routes = [
   // 首頁＝總覽（所有人）；衣物管理、戶外天氣和總覽連到的頁面也開放，其他頁面要開啟開發者模式（useDevMode.ts）
   { path: '/', name: 'Home', component: () => import('../views/OverviewView.vue') },
   { path: '/start', name: 'StartFlow', component: () => import('../views/StartFlowView.vue') },
+  // 掃描衣夾 QR 貼紙後的新增頁
+  { path: '/claim', name: 'Claim', component: () => import('../views/ClaimView.vue') },
   { path: '/devices', name: 'Devices', component: () => import('../views/DevicesView.vue') },
   { path: '/clips/:id', name: 'ClipDetail', component: () => import('../views/ClipDetailView.vue') },
   // 衣物管理：衣物列表 → 衣物詳細；全部晾衣紀錄 → 單筆紀錄

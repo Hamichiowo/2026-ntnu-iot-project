@@ -15,11 +15,11 @@ function fakeClient(readyState = 1) {
 }
 
 // Storage stand-ins: insertClothesRaw returns the row as the database would.
-function ingestWith(bus: EventBus, options: { fail?: boolean; created?: boolean } = {}) {
+function ingestWith(bus: EventBus, options: { fail?: boolean; unclaimed?: 'first' | 'again' } = {}) {
   const stored: unknown[] = [];
   const ingest = createIngest({
     bus,
-    clipForDevice: async () => ({ id: CLIP, created: options.created ?? false }),
+    clipForDevice: async () => options.unclaimed ? { id: null, firstSeen: options.unclaimed === 'first' } : { id: CLIP, firstSeen: false },
     defaultClipId: async () => CLIP,
     insertClothesRaw: async (raw, receivedAt) => {
       if (options.fail) throw new Error('Clothes database unavailable');
@@ -52,13 +52,18 @@ describe('clothes_raw realtime event', () => {
     expect(events).toHaveLength(0);
   });
 
-  it('announces a newly registered clip before its first reading', async () => {
+  it('stores nothing from a clip that has not been added, and lists it once on its first message', async () => {
     const bus = new EventBus();
     const order: string[] = [];
     bus.on('drying_changed', (event) => { order.push(`${event.entity}:${event.action}:${event.id}`); });
     bus.on('clothes_raw', () => { order.push('clothes_raw'); });
-    await ingestWith(bus, { created: true }).ingest(JSON.stringify(reading), new Date(), false, 'FC012CD245E0');
-    expect(order).toEqual([`clip:create:${CLIP}`, 'clothes_raw']);
+    const first = ingestWith(bus, { unclaimed: 'first' });
+    await first.ingest(JSON.stringify(reading), new Date(), false, 'AABBCCDDEEFF');
+    const again = ingestWith(bus, { unclaimed: 'again' });
+    await again.ingest(JSON.stringify(reading), new Date(), false, 'AABBCCDDEEFF');
+    expect(first.stored).toHaveLength(0);
+    expect(again.stored).toHaveLength(0);
+    expect(order).toEqual(['clip:create:null']);
   });
 
   it('reaches every connected tab as a /ws message', async () => {
