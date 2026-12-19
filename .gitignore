@@ -33,6 +33,7 @@ Thumbs.db
 Icon?
 
 .env
+.env.*
 .env.local
 .env.*.local
 !.env.example
@@ -45,6 +46,7 @@ tmp/
 build/
 dist/
 node_modules/
+*.tsbuildinfo
 *.tmp
 *.log
 *.zip
@@ -69,3 +71,33 @@ mosquitto/certs/*
 mosquitto/conf.d/*.conf
 tools/config.json
 auth-state/
+
+# Local secrets, database backups, and private training inputs
+.env.bak*
+*.dump
+*.pem
+*.key
+*.p12
+*.pfx
+/backups/
+/training-data/
+/training-candidates/
+# This reviewed archive contains model artifacts only, never source photos.
+!web/public/models/garment-v1/model.zip
+
+# Android build products and private signing material
+.gradle/
+android/local.properties
+android/artifacts/
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Provider credentials/config are provisioned privately, never committed.
+android/app/google-services.json
+android/app/src/**/google-services.json
+**/*firebase-adminsdk*.json
+**/service-account*.json
+signing.env
+/private/

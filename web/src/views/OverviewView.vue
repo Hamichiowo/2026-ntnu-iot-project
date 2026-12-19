@@ -14,11 +14,6 @@
               <span>新增衣夾</span>
             </router-link>
           </div>
-          <!-- 開發者模式: look at the sky in other weather / times of day (only this view; nothing is saved) -->
-          <div v-if="devMode" class="sky-preview" aria-label="預覽天空背景">
-            <select v-model="skyWeatherPick" aria-label="預覽天氣"><option :value="null">天氣：自動</option><option value="sun">晴</option><option value="cloud">陰</option><option value="rain">雨</option></select>
-            <select v-model="skyPartPick" aria-label="預覽時段"><option :value="null">時段：自動</option><option value="dawn">清晨</option><option value="day">白天</option><option value="dusk">傍晚</option><option value="night">晚上</option></select>
-          </div>
         </div>
         <p v-if="mock.actionError.value || mock.loadError.value" class="ui-note ui-note--error" role="alert">{{ mock.actionError.value || mock.loadError.value }}</p>
 
@@ -257,13 +252,10 @@ import { SKY } from '../components/home/sky';
 import DryBlocks from '../components/home/DryBlocks.vue';
 import { useWeatherNow } from '../composables/useWeatherNow';
 import { observedCategory } from '../utils/weatherIcon';
-import { dayPart, errorRatios, etaRange, roughMinutes, type DayPart } from '../utils/dryingDay';
-import { useDevMode } from '../composables/useDevMode';
+import { dayPart, errorRatios, etaRange, roughMinutes } from '../utils/dryingDay';
 
 // 開發者模式 only: preview the sky in another weather / time of day. Module level, so it stays while you move
 // between pages, and is gone after a reload.
-const skyWeatherPick = ref<SkyWeather | null>(null);
-const skyPartPick = ref<DayPart | null>(null);
 import { DAY_MS, clock, dayLabel, formatAir, minutesText, shortDuration } from '../utils/format';
 
 const { palette } = useTheme();
@@ -275,8 +267,7 @@ const { settings } = useSettings();
 
 // The sky behind the page follows the time of day and the weather (the same data as the weather card).
 const { outdoor, nowSlot, rainingNow } = useWeatherNow(computed(() => mock.now.value));
-const { devMode } = useDevMode();
-const part = computed(() => skyPartPick.value ?? dayPart(mock.now.value));
+const part = computed(() => dayPart(mock.now.value));
 // The controls drawn on the sky card (‹ › and the dots) follow the sky, not the page theme: a soft slate on the
 // light dawn / day sky, a soft pale grey-blue on dusk / night. The clothesline is always white, the hanger and
 // the garment's outline always near-black.
@@ -286,7 +277,6 @@ const sky = computed(() => part.value === 'dawn' || part.value === 'day'
   : { ink: '#DCE4EE', glow: 'rgb(0 0 0 / 0.35)',
       chip: 'rgb(24 34 50 / 0.45)', chipHover: 'rgb(44 58 80 / 0.62)', chipBd: 'rgb(220 228 238 / 0.22)' });
 const skyWeather = computed<SkyWeather>(() => {
-  if (skyWeatherPick.value) return skyWeatherPick.value;
   if (rainingNow.value) return 'rain';
   const c = observedCategory(outdoor.value?.weather, nowSlot.value);
   return c === 'rain' || c === 'thunder' ? 'rain' : c === 'sunny' ? 'sun' : c ? 'cloud' : 'sun';

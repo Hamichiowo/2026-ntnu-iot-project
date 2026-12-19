@@ -34,7 +34,7 @@
           </div>
 
           <!-- step 2 -->
-          <div v-else-if="step === 2" class="card">
+          <div v-show="step === 2" class="card">
             <h2>要晾哪件衣物？</h2>
             <template v-if="!creating">
               <div class="ui-field">
@@ -78,7 +78,7 @@
           </div>
 
           <!-- step 3 -->
-          <div v-else class="card">
+          <div v-if="step === 3" class="card">
             <h2>確認後開始</h2>
             <dl class="summary">
               <div><dt>衣夾</dt><dd>{{ clip?.name }}</dd></div>
@@ -151,6 +151,7 @@ function pickGarment(id: string) {
 const creating = ref(false);
 const query = ref('');
 const draft = ref<GarmentDraft>({ name: '', style: 'tee', color: '#F2F1EC', material: '棉' });
+watch(creating, value => { if (!value) draft.value = { ...draft.value, trainingPhoto: undefined }; });
 
 const clipOptions = computed(() => mock.devices.value
   .filter((d) => !mock.activeClipIds.value.has(d.id))

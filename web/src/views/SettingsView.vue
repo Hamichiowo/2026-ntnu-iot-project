@@ -1,28 +1,20 @@
 <template>
   <div class="main-container">
     <div class="header-row">
-      <h1 class="page-title">{{ devMode ? '系統設定與健康狀態' : '設定' }}</h1>
-      <p v-if="devMode" class="page-desc">檢視 MQTT Broker、資料庫及中央服務連線資訊</p>
+      <h1 class="page-title">系統設定與健康狀態</h1>
+      <p class="page-desc">檢視 MQTT Broker、資料庫及中央服務連線資訊</p>
     </div>
 
     <div class="settings-grid">
-      <!-- Developer mode: shows every page; off, only the home page and these settings -->
-      <div class="card">
-        <h3 class="section-title">開發者模式</h3>
-        <label class="switch-row" for="dev-switch">
-          <span>開啟開發者模式</span>
-          <input id="dev-switch" v-model="devMode" class="switch" type="checkbox" role="switch" />
-        </label>
-        <p class="switch-note">
-          {{ devMode
-            ? '選單顯示所有頁面：總覽（可手動開始晾衣）、設備狀況、衣物管理、戶外天氣、空氣歷史，首頁也會顯示示範資料。'
-            : '一般使用只需要首頁：掛上濕衣服就會自動開始記錄。手動開始晾衣、紀錄與圖表在開發者模式裡。' }}
-        </p>
-        <p class="switch-note muted">只存在這個瀏覽器。</p>
-      </div>
 
+      <div class="card"><h3 class="section-title">訓練候選照片</h3><p class="switch-note">查看自己提供的照片；管理員可審核。核准不會自動更新模型。</p><router-link to="/training-candidates" class="ui-btn">開啟候選資料庫</router-link></div>
+      <SecurityPanel />
+      <LineBotSettingsPanel v-if="!transitioning" :key="`line-${user?.id}-${sessionVersion}`" />
+      <NotificationSettingsPanel v-if="!transitioning" :key="`notifications-${user?.id}-${sessionVersion}`" />
+      <NotificationOwnershipPanel v-if="isAdministrator && !transitioning" :key="`owners-${user?.id}-${sessionVersion}`" />
+      <UserManagementPanel v-if="isAdministrator" />
       <!-- Demo data -->
-      <div v-if="devMode" class="card">
+      <div class="card">
         <h3 class="section-title">示範資料</h3>
         <label class="switch-row" for="demo-switch">
           <span>顯示示範資料</span>
@@ -55,7 +47,7 @@
         <StationDialog ref="stationDialog" :current="weatherStation" @changed="loadStationHistory" />
       </div>
 
-      <template v-if="devMode">
+
       <!-- Health Card -->
       <div class="card">
         <h3 class="section-title">服務健康檢測</h3>
@@ -148,12 +140,19 @@
         <p class="switch-note muted">預測服務是選用的 Docker 服務（make up-predict 啟動，docker compose stop predictor 停止）。說明見 docs/PREDICTION.md。</p>
         <PredictionSettings @status="predictorStatus = $event" />
       </div>
-      </template>
+
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import LineBotSettingsPanel from '../components/settings/LineBotSettingsPanel.vue';
+import NotificationSettingsPanel from '../components/settings/NotificationSettingsPanel.vue';
+import NotificationOwnershipPanel from '../components/settings/NotificationOwnershipPanel.vue';
+import SecurityPanel from '../components/auth/SecurityPanel.vue';
+import UserManagementPanel from '../components/auth/UserManagementPanel.vue';
+import { useAuth } from '../composables/useAuth';
+const { isAdministrator, user, sessionVersion, transitioning } = useAuth();
 import { computed, ref, onMounted } from 'vue';
 import { useClothesMock } from '../composables/useClothesMock';
 import { useSettings } from '../composables/useSettings';
@@ -163,10 +162,8 @@ import PredictionSettings from '../components/settings/PredictionSettings.vue';
 import type { PredictorStatus } from '../composables/usePrediction';
 import { fetchStationHistory, useOutdoorWeather, type WeatherStation } from '../composables/useOutdoorWeather';
 import { formatTime } from '../utils/format';
-import { useDevMode } from '../composables/useDevMode';
 
 const { demoEnabled, setDemoEnabled } = useClothesMock();
-const { devMode } = useDevMode();
 const { settings, settingsError, saveSettings } = useSettings();
 // Shared with the prediction card (it follows /ws prediction_changed), shown in the health list too.
 const predictorStatus = ref<PredictorStatus | null>(null);
@@ -248,10 +245,11 @@ onMounted(() => {
 
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   gap: 20px;
 }
 
+.settings-grid > .card { min-width: 0; }
 .card--wide { grid-column: 1 / -1; }
 
 .section-title {

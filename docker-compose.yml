@@ -53,19 +53,26 @@ services:
       CLOTHES_MQTT_TOPIC: ${CLOTHES_MQTT_TOPIC:-}
       CLOTHES_AIRBOX_ID: ${CLOTHES_AIRBOX_ID:-}
       # Port the clips use to download firmware updates from this host (nginx in the web container).
-      FIRMWARE_HTTP_PORT: ${WEB_PORT:-8088}
-      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
-      ADMIN_HTPASSWD_FILE: ${ADMIN_HTPASSWD_FILE:-}
-      ADMIN_PASSWORD_UPGRADE_FILE: ${ADMIN_PASSWORD_UPGRADE_FILE:-}
+      FIRMWARE_HTTP_HOST: ${FIRMWARE_HTTP_HOST:-}
+      FIRMWARE_HTTP_PORT: ${FIRMWARE_HTTP_PORT:-${WEB_PORT:-8088}}
+      FCM_PROJECT_ID: ${FCM_PROJECT_ID:-}
+      FCM_SERVICE_ACCOUNT_FILE: /run/secrets/fcm/service-account.json
+      FCM_TOKEN_ENCRYPTION_KEY: ${FCM_TOKEN_ENCRYPTION_KEY:-}
+      LINE_BOT_TOKEN_ENCRYPTION_KEY: ${LINE_BOT_TOKEN_ENCRYPTION_KEY:-}
+      LINE_PUBLIC_ORIGIN: ${LINE_PUBLIC_ORIGIN:-}
       AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-true}
       CWA_API_KEY: ${CWA_API_KEY:-}
       PORT: 3000
+      CANDIDATE_GUARD_URL: http://candidate-image-guard:8091
     depends_on:
       mosquitto:
         condition: service_started
       postgres:
         condition: service_healthy
+
+    volumes:
+      - ${FCM_CREDENTIALS_DIR:-./private/fcm}:/run/secrets/fcm:ro
+    networks: [default, candidate_scan]
 
   web:
     build:
@@ -74,6 +81,8 @@ services:
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8088}:80"
+    tmpfs:
+      - /tmp/candidate-upload:size=64m,mode=1777
     depends_on:
       - app
 
@@ -97,8 +106,60 @@ services:
       app:
         condition: service_started
 
+  # Optional photo contributions: private scanner network, no public upload/scanner ports.
+  candidate-av:
+    image: clamav/clamav@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
+    user: "100:101"
+    entrypoint: ["/bin/sh", "/config/start.sh"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 2304m
+    cpus: 0.75
+    environment:
+      TZ: UTC
+    volumes:
+      - candidate_av_data:/var/lib/clamav
+      - ./candidate-guard/clamav:/config:ro
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks: [candidate_scan, candidate_updates]
+    healthcheck:
+      test: ["CMD", "clamdscan", "--config-file=/config/clamd.conf", "--ping=1", "--quiet"]
+      interval: 15s
+      timeout: 5s
+      start_period: 180s
+      retries: 4
+
+  candidate-image-guard:
+    build: ./candidate-guard
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
+    cpus: 0.5
+    environment:
+      CLAMD_HOST: candidate-av
+      TZ: UTC
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks: [candidate_scan]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+
 volumes:
   mosquitto_data:
   mosquitto_log:
   postgres_data:
   predictor_models:
+  candidate_av_data:
+
+networks:
+  candidate_scan:
+    internal: true
+  candidate_updates:

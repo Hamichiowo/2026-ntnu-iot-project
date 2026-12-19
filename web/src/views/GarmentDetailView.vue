@@ -104,7 +104,7 @@ const draft = ref<GarmentDraft>({ name: '', style: 'tee', color: '#F2F1EC', mate
 watch(() => garment.value?.id, () => { if (garment.value) draft.value = fromGarment(garment.value); }, { immediate: true });
 
 const saving = ref(false);
-const dirty = computed(() => !!garment.value && (['name', 'style', 'color', 'material'] as const).some((k) => draft.value[k] !== garment.value![k]));
+const dirty = computed(() => !!garment.value && (draft.value.trainingPhoto?.consent === true || (["name", "style", "color", "material"] as const).some(k => draft.value[k] !== garment.value![k])));
 const draftTaken = computed(() => !!garment.value && mock.garmentNameTaken(draft.value.name, garment.value.demo, garment.value.id));
 // Style or material change the prediction; a garment that is drying gets its session re-predicted.
 const predictChanged = computed(() => !!garment.value && (draft.value.style !== garment.value.style || draft.value.material !== garment.value.material));

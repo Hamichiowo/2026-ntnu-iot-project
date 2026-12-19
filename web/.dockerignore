@@ -1,3 +1,15 @@
 node_modules
 dist
 .git
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+private/
+*firebase-adminsdk*.json
+service-account*.json
+*.p12
+*.jks
+*.keystore
+*.pem
+*.key

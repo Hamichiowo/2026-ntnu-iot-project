@@ -44,7 +44,7 @@ export async function claimSecret(): Promise<string> {
 // a new clip is created. name: null picks the lowest free
 // 衣夾-NN. A name another clip has → unique violation (23505) for the caller to report.
 export async function claimDevice(deviceId: string, name: string | null): Promise<{ id: string; name: string; created: boolean }> {
-  const result = await requireSql('claims').begin(async (tx) => {
+  const result = await requireSql('claims').begin(async (tx: Sql) => {
     const existing = (await tx`SELECT id, name, removed_at FROM clips WHERE device_id = ${deviceId} FOR UPDATE`)[0];
     if (existing && !existing.removed_at) return { id: existing.id as string, name: existing.name as string, created: false };
     if (existing) {
@@ -161,6 +161,12 @@ export async function removeRealClip(tx: Sql, id: string): Promise<{ deviceId: s
   if ((await tx`SELECT 1 FROM drying_sessions WHERE clip_id = ${id}::uuid AND ended_at IS NULL`).length) return false;
   const rows = await tx`UPDATE clips SET removed_at = now(), pending_hang_at = NULL, updated_at = now()
     WHERE id = ${id}::uuid RETURNING device_id`;
+  // Re-adding a QR device must not restore the previous recipient's notification authorization.
+  await tx`DELETE FROM notification_clip_owners WHERE clip_id = ${id}::uuid`;
+  await tx`UPDATE app_notification_outbox o SET status='cancelled',lease_until=NULL
+    WHERE o.kind='dry' AND o.status IN ('pending','sending') AND EXISTS (
+      SELECT 1 FROM drying_sessions s WHERE s.clip_id=${id}::uuid AND 'dry:'||s.id::text=o.event_key
+    )`;
   if ((await tx`SELECT to_regclass('firmware_jobs') IS NOT NULL AS ok`)[0]?.ok) {
     await tx`UPDATE firmware_jobs SET state = 'cancelled', updated_at = now() WHERE clip_id = ${id}::uuid AND state IN ('queued', 'downloading')`;
   }

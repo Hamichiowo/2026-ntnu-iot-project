@@ -2,10 +2,7 @@
   <header class="header">
     <div class="bar">
       <router-link to="/" class="brand">
-        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-          <rect x="1" y="1" width="30" height="30" stroke="currentColor" stroke-width="2" />
-          <path d="M12 7v18M20 7v18M12 15h8" stroke="currentColor" stroke-width="2.5" />
-        </svg>
+        <img class="brand-logo" src="/branding/logo.png" width="36" height="36" alt="" aria-hidden="true" />
         <span>智慧衣夾</span>
       </router-link>
 
@@ -78,11 +75,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router';
 import { useTheme } from '../composables/useTheme';
 import { logout } from '../composables/useAuth';
-import { useDevMode } from '../composables/useDevMode';
 
 const route = useRoute();
-// Everyone gets 總覽, 衣物管理 and 戶外天氣; 開發者模式 adds the device and air history pages.
-const { devMode } = useDevMode();
+// All signed-in users see the complete navigation; API roles still control writes.
 const { isLight, toggle } = useTheme();
 const themeLabel = computed(() => (isLight.value ? '切換為深色模式' : '切換為亮色模式'));
 
@@ -105,8 +100,13 @@ watch(menuOpen, async (open) => {
 });
 
 async function signOut() {
-  await logout();
-  location.assign('/login');
+  try {
+    const result = await logout();
+    if (!result.nativeConfirmed) alert('伺服器已登出，但無法確認本機通知已清除；請檢查系統通知設定。');
+    location.assign('/login');
+  } catch (error) {
+    alert(error instanceof Error ? error.message : '伺服器尚未確認登出，請重試');
+  }
 }
 
 const GEAR = 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z';
@@ -123,12 +123,13 @@ const ALL_ITEMS = [
   { to: '/weather', label: '戶外天氣', match: (p: string) => p === '/weather' },
   { to: '/history', label: '空氣歷史', dev: true, match: (p: string) => p === '/history' },
 ];
-const items = computed(() => ALL_ITEMS.filter((i) => devMode.value || !i.dev));
+const items = ALL_ITEMS;
 </script>
 
 <style scoped>
 .header { background: var(--hdr); border-bottom: 1px solid var(--bd); }
 .bar { max-width: 1320px; margin: 0 auto; padding: 0 24px; display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 32px; min-height: 64px; }
+.brand-logo { display: block; flex: 0 0 auto; width: 36px; height: 36px; border-radius: 9px; object-fit: cover; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--tx); font-weight: 900; font-size: 1.125rem; letter-spacing: 0.04em; }
 .brand svg { color: var(--water); }
 .nav { display: flex; flex-wrap: wrap; align-items: stretch; }

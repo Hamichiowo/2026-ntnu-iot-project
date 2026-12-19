@@ -2,8 +2,10 @@
 
 以 [soraimahiro/MAPS-server](https://github.com/soraimahiro/MAPS-server) 為基礎，加入智慧衣夾的原始資料收集、晾衣紀錄與戶外氣象顯示，原本的 MAPS 空氣盒子功能也保留在同一個系統裡。
 
-目前只做：**ESP32 → MQTT → server 加收到時間 → PostgreSQL → 網頁數值與曲線**。
-不需要先設定乾布基準、歸零或校正；目前不換算重量、電阻、電容，也不預測乾燥時間。
+資料流程為 **ESP32 → MQTT → server 加收到時間 → PostgreSQL → 網頁數值與曲線**，並提供自動晾衣紀錄、乾燥預測與衣物照片辨識。
+帳號與 Session 由 DB 管理；照片只有明確同意後才進入受保護的訓練候選庫，沒有自動重訓或發布。
+
+Android 安裝版與建置／簽署說明見 [docs/ANDROID.md](docs/ANDROID.md)。Web 與 App 登入後都預設顯示完整功能；使用同一套 REST 與 WebSocket，不另開原生資料通道。
 
 ## 目錄
 
@@ -27,22 +29,26 @@
 
 ## 快速開始
 
+**升級前先備份 DB。** 舊環境變數／htpasswd 登入需先建立 DB 管理員；已使用 DB 帳號的環境不必重新 bootstrap。管理員復原會停用其他管理員並撤銷所有 Session，詳見 [帳號與 Session 遷移](docs/DATABASE-AUTH.md)。
+
 在 repository 根目錄執行：
 
 ```bash
 make setup   # 第一次：建立 .env、產生 MQTT 密碼，並印出 ESP32 與 MAPS 盒子要填的設定
-./scripts/setup.sh admin --http   # 設定網頁登入密碼（會問兩次）；用 https 開網頁時不要加 --http
+./scripts/setup.sh admin --http   # 首次建立 DB 管理員（會確認並問密碼兩次）；HTTPS 不加 --http
 make up      # 啟動全部服務（正式模式）
 make check   # 確認 MQTT 帳密正確、列出被拒絕的裝置
 ```
 
-Windows（PowerShell）：
+Windows（PowerShell；啟動前先依 [帳號設定](docs/DATABASE-AUTH.md) 建立 DB 管理員，也可用 Git Bash 執行上述 admin 指令）：
 
 ```powershell
 .\scripts\setup.ps1
 docker compose up -d --build
 .\scripts\setup.ps1 check
 ```
+
+照片功能與使用限制：[衣物辨識](docs/GARMENT-RECOGNITION.md)、[候選照片／同意與撤回](docs/TRAINING-CANDIDATES.md)。
 
 啟動後：
 

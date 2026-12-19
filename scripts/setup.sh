@@ -33,7 +33,8 @@ Usage:
   scripts/setup.sh tls --disable
       Enable / disable the TLS listener on 8883.
   scripts/setup.sh admin [--user NAME] [--http]
-      Set the dashboard login. Asks for the password and stores only its hash in .env.
+      Bootstrap a database administrator; prompts before revoking existing sessions.
+      Builds app and starts PostgreSQL. Passwords are never saved to .env.
       --http: the dashboard is opened over plain http:// (no TLS in front), so the
       login cookie must not be marked Secure.
   scripts/setup.sh check [--watch SECONDS]
@@ -467,7 +468,7 @@ cmd_check() {
 # ---------------------------------------------------------------------- admin
 cmd_admin() {
   [ -f "$ENV_FILE" ] || die ".env not found. Run scripts/setup.sh first."
-  local user="admin" http=0 pass again hash
+  local user="admin" http=0 pass again confirm
   while [ $# -gt 0 ]; do
     case "$1" in
       --user) user="${2:-}"; [ -n "$user" ] || die "--user needs a name."; shift 2 ;;
@@ -475,20 +476,24 @@ cmd_admin() {
       *) die "Unknown option: $1" ;;
     esac
   done
-  command -v openssl >/dev/null 2>&1 || die "openssl is needed to hash the password."
+  [[ "$user" =~ ^[A-Za-z0-9._-]{3,64}$ ]] || die "Use 3-64 letters, digits, dots, underscores or hyphens for the username."
+  command -v docker >/dev/null 2>&1 || die "Docker Compose is required."
+  warn "This recovery operation disables other administrators and revokes all sessions."
+  printf 'Continue? [y/N] ' >&2; IFS= read -r confirm
+  case "$confirm" in y|Y|yes|YES) ;; *) info "Cancelled; no account changes made."; return ;; esac
   printf 'Dashboard password for %s: ' "$user" >&2; IFS= read -rs pass; echo >&2
   printf 'Again: ' >&2; IFS= read -rs again; echo >&2
   [ "$pass" = "$again" ] || die "The two passwords differ."
-  [ "${#pass}" -ge 8 ] || die "Use at least 8 characters."
-  hash="$(printf '%s' "$pass" | openssl passwd -apr1 -stdin)"
-  env_set ADMIN_USERNAME "$user"
-  # docker compose treats $ as the start of a variable, so each $ in the hash is doubled.
-  env_set ADMIN_PASSWORD_HASH "${hash//\$/\$\$}"
-  if [ "$http" = 1 ]; then env_set AUTH_COOKIE_SECURE false; fi
-  info "Login saved for '${user}'. Apply it with: docker compose up -d"
-  if [ "$http" != 1 ]; then
-    info "If you open the dashboard over plain http://, run this again with --http or the login will not stick."
-  fi
+  [ "${#pass}" -ge 12 ] && [ "${#pass}" -le 1024 ] || die "Use 12-1024 characters."
+  compose build app
+  compose up -d --wait postgres
+  BOOTSTRAP_ADMIN_USERNAME="$user" BOOTSTRAP_ADMIN_PASSWORD="$pass" \
+    compose run --rm --no-deps -e BOOTSTRAP_ADMIN_USERNAME -e BOOTSTRAP_ADMIN_PASSWORD \
+    app bun run scripts/bootstrap-admin.ts
+  unset pass again
+  if [ "$http" = 1 ]; then env_set AUTH_COOKIE_SECURE false; else env_set AUTH_COOKIE_SECURE true; fi
+  info "Database administrator saved for '$user'; previous sessions were revoked."
+  info "Start the application with: docker compose up -d"
 }
 
 # ----------------------------------------------------------------------- main

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">智慧衣夾</string>
+    <string name="connecting">正在連線，準備你的晾衣資訊…</string>
+    <string name="retry">重新連線</string>
+    <string name="offline_title">暫時無法連線</string>
+    <string name="offline_message">請確認網路連線後再試一次。資料仍保存在伺服器，App 不會用假資料取代。</string>
+    <string name="secure_error_title">無法建立安全連線</string>
+    <string name="secure_error_message">請確認裝置日期與網路。為保護帳號，App 不會略過憑證驗證。</string>
+    <string name="webview_update_title">請更新 Android System WebView</string>
+    <string name="webview_update_message">目前的網頁元件版本太舊，無法安全提供選檔與下載功能。更新後請重新開啟 App。</string>
+    <string name="webview_update">前往更新</string>
+    <string name="photo_source">選擇照片來源</string>
+    <string name="take_photo">拍照</string>
+    <string name="choose_file">從裝置選擇</string>
+    <string name="cancel">取消</string>
+    <string name="file_unavailable">無法開啟選取的檔案，請重新選擇。</string>
+    <string name="camera_unavailable">無法開啟相機，請改從裝置選擇照片。</string>
+    <string name="download_busy">請先完成目前的檔案儲存。</string>
+    <string name="download_failed">無法儲存檔案，請稍後重試。</string>
+    <string name="download_too_large">此檔案超過 App 的 16 MiB 下載限制，請使用瀏覽器下載。</string>
+    <string name="download_saved">檔案已儲存。</string>
+    <string name="external_unavailable">找不到可以開啟此連結的瀏覽器。</string>
+    <string name="blocked_navigation">已阻擋非預期的連結。</string>
+</resources>

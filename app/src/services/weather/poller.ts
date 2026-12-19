@@ -1,3 +1,4 @@
+import { evaluateWeatherNotification } from '../notifications/weather';
 import { loadObservationDatasets, loadRainfall, type Observation, type RainObservation } from './cwa.client';
 import { currentStation, insertWeatherRows, updateStationPlace, type WeatherRow } from '../../db/repositories/weather.repo';
 
@@ -39,6 +40,7 @@ export async function pollWeatherOnce(): Promise<number> {
   if (!station) {
     weatherPoller.lastError = '還沒設定氣象測站，請到戶外天氣頁選擇';
     weatherPoller.lastInserted = 0;
+    await evaluateWeatherNotification([],null).catch(()=>console.warn('[Notifications] Weather state unavailable'));
     return 0;
   }
   const id = station.station_id;
@@ -74,6 +76,7 @@ export async function pollWeatherOnce(): Promise<number> {
   weatherPoller.lastInserted = inserted;
   weatherPoller.lastError = problems.length ? problems.join('；') : null;
   if (rows.length) weatherPoller.lastSuccessAt = new Date().toISOString();
+  await evaluateWeatherNotification(rows,station).catch(()=>console.warn('[Notifications] Weather evaluation unavailable'));
   return inserted;
 }
 

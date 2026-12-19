@@ -4,7 +4,7 @@
 
 // Errors the caller caused (bad input, missing row, conflict); routes answer with this status.
 export class HttpError extends Error {
-  constructor(public status: 400 | 404 | 409, message: string) { super(message); }
+  constructor(public status: 400 | 401 | 404 | 409 | 503, message: string) { super(message); }
 }
 
 // The database is not connected or its schema is not ready yet. Answered with 503.

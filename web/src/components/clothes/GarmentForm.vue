@@ -1,5 +1,6 @@
 <template>
   <div class="garment-form">
+    <GarmentPhotoRecognition :id-prefix="idPrefix" :manual-revision="manualRevision" :photo-active="!!modelValue.trainingPhoto" @suggest="patch({ style: $event })" @photo="patch({ trainingPhoto: $event })" />
     <div class="ui-field">
       <label :for="`${idPrefix}-name`">名稱</label>
       <input :id="`${idPrefix}-name`" class="ui-input" type="text" :value="modelValue.name" :placeholder="placeholder"
@@ -9,7 +10,7 @@
       <legend class="ui-legend">樣式</legend>
       <div class="options">
         <button v-for="key in STYLE_KEYS" :key="key" type="button" class="ui-btn chip" :aria-pressed="modelValue.style === key"
-          @click="patch({ style: key })">{{ SHAPES[key].label }}</button>
+          @click="pickStyle(key)">{{ SHAPES[key].label }}</button>
       </div>
     </fieldset>
     <fieldset class="group">
@@ -30,11 +31,15 @@
 </template>
 
 <script setup lang="ts">
-import { COLORS, MATERIALS, SHAPES, STYLE_KEYS, type Material } from '../../constants/garments';
+import { ref } from 'vue';
+import GarmentPhotoRecognition from './GarmentPhotoRecognition.vue';
+import { COLORS, MATERIALS, SHAPES, STYLE_KEYS, type Material, type StyleKey } from '../../constants/garments';
 import type { GarmentDraft } from '../../composables/useClothesMock';
 
 const props = defineProps<{ modelValue: GarmentDraft; idPrefix: string; placeholder?: string }>();
 const emit = defineEmits<{ 'update:modelValue': [value: GarmentDraft] }>();
+const manualRevision = ref(0);
+function pickStyle(style: StyleKey) { manualRevision.value++; patch({ style }); }
 const patch = (change: Partial<GarmentDraft>) => emit('update:modelValue', { ...props.modelValue, ...change });
 </script>
 

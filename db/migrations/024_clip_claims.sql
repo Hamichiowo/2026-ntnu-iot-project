@@ -1,5 +1,5 @@
 -- Applied automatically by app/src/db/schema/claims.schema.ts (ensureClaimsSchema) at startup.
--- (018–020 are taken by the garment recognition branch.)
+-- Renumbered after account notifications (021–023) when integrating upstream #44.
 -- A new clip is listed in unclaimed_devices and stores nothing until it is added with the claim code
 -- on its QR sticker: HMAC-SHA256(clip_claim_secret.secret, device id), see claims.service.ts.
 CREATE TABLE IF NOT EXISTS clip_claim_secret (
