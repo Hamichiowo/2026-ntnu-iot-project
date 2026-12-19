@@ -5,10 +5,8 @@ import { OPEN_ROUTES, useDevMode } from '../composables/useDevMode';
 // Every page is its own chunk, loaded when first visited (Chart.js only comes with the pages that draw charts).
 const routes = [
   { path: '/login', name: 'Login', component: () => import('../views/LoginView.vue'), meta: { public: true } },
-  // 首頁＝總覽（所有人）；總覽連到的頁面也開放，其他頁面要開啟開發者模式（useDevMode.ts）
+  // 首頁＝總覽（所有人）；衣物管理、戶外天氣和總覽連到的頁面也開放，其他頁面要開啟開發者模式（useDevMode.ts）
   { path: '/', name: 'Home', component: () => import('../views/OverviewView.vue') },
-  // 簡易版首頁（#40），開發者模式才看得到
-  { path: '/simple', name: 'Simple', component: () => import('../views/HomeView.vue') },
   { path: '/start', name: 'StartFlow', component: () => import('../views/StartFlowView.vue') },
   { path: '/devices', name: 'Devices', component: () => import('../views/DevicesView.vue') },
   { path: '/clips/:id', name: 'ClipDetail', component: () => import('../views/ClipDetailView.vue') },
@@ -26,6 +24,7 @@ const routes = [
   // 舊網址
   { path: '/air', redirect: '/devices' },
   { path: '/overview', redirect: '/' },
+  { path: '/simple', redirect: '/' },
 ];
 
 export const router = createRouter({

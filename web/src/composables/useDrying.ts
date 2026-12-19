@@ -176,9 +176,9 @@ export const dryingApi = {
     return toDetail(data.session);
   },
   deleteRecord: (id: string) => write(() => api.deleteRecord(id), ['records', 'garments']),
-  // demo (demo clips only): curve seed, and how many minutes ago the garment was hung up.
-  async startSession(clipId: string, garment: { id: string } | GarmentDraft, demo?: { seed: number; elapsed_min: number }) {
-    const body = { clip_id: clipId, ...('id' in garment ? { garment_id: garment.id } : { garment }), ...(demo ? { demo } : {}) };
+  // garment null = 未指定衣物 (real clips only). demo (demo clips only): curve seed, and how many minutes ago the garment was hung up.
+  async startSession(clipId: string, garment: { id: string } | GarmentDraft | null, demo?: { seed: number; elapsed_min: number }) {
+    const body = { clip_id: clipId, ...(!garment ? {} : 'id' in garment ? { garment_id: garment.id } : { garment }), ...(demo ? { demo } : {}) };
     // A garment given inline is created with the session; garments also carry `busy`.
     const data = await write(() => api.startSession(body), ['sessions', 'garments']);
     return toSession(data.session);

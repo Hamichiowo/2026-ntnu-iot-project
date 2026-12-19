@@ -178,6 +178,21 @@ export async function startSession(body: StartBody, now: Date) {
     const id = await withDrying(async (tx) => {
       const clipIsDemo = await clips.clipIsDemo(tx, body.clip_id);
       if (clipIsDemo === null) throw new HttpError(404, '找不到這支衣夾');
+      if (!('garment' in body) && !('garment_id' in body)) {
+        // 未指定衣物, like the sessions a clip starts by itself (dryWatch.ts). A real one has no estimate until a
+        // garment is chosen. A demo one still needs a length for its simulated curves: the default material's
+        // (cotton) starting estimate, and like any demo session a seed and possibly a start in the past.
+        if (!clipIsDemo) {
+          if (body.demo) throw new HttpError(400, '只有示範衣夾可以設定示範的乾燥程度');
+          return sessions.insertSession(tx, {
+            clip_id: body.clip_id, garment_id: null, started_at: now, predicted_min: null, is_demo: false, demo_seed: null,
+          });
+        }
+        return sessions.insertSession(tx, {
+          clip_id: body.clip_id, garment_id: null, started_at: new Date(now.getTime() - (body.demo?.elapsed_min ?? 0) * MIN),
+          predicted_min: predictMinutes('棉', []), is_demo: true, demo_seed: body.demo?.seed ?? Math.floor(Math.random() * 2147483647),
+        });
+      }
       // A new garment is created real or demo to match the clip.
       const garment = 'garment' in body
         ? await insertGarment(tx, body.garment, clipIsDemo)

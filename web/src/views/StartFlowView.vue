@@ -15,7 +15,7 @@
       <div class="stage">
         <div class="preview">
           <svg class="line" aria-hidden="true" width="100%" height="60" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M0,15 Q50,30 100,15" fill="none" :stroke="palette.tx2" stroke-width="2.5" vector-effect="non-scaling-stroke" /></svg>
-          <GarmentFigure uid="start" :garment="chosen" :moist="clip?.demo && chosen ? 100 - dryness : undefined"
+          <GarmentFigure uid="start" :rope="palette.tx2" :garment="chosen" :moist="clip?.demo && chosen ? 100 - dryness : undefined"
             :label="chosen ? `預覽：${chosen.name}` : '尚未選擇衣物'" />
           <p class="caption">{{ caption }}</p>
         </div>
@@ -42,8 +42,13 @@
                 <input id="garment-search" v-model="query" class="ui-input" type="search" placeholder="搜尋晾過的衣物" />
               </div>
               <div class="library">
+                <button type="button" class="option" :class="{ on: unassigned }" :aria-pressed="unassigned"
+                  @click="unassigned = true; garmentId = null">
+                  <i class="swatch" :style="{ background: PLACEHOLDER.color }"></i>
+                  <span class="option-text"><b>不指定衣物（通用估計）</b><small>衣夾掛上濕衣服也會自動開始，之後可以在總覽「更多 → 選擇衣物」歸類</small></span>
+                </button>
                 <button v-for="g in library" :key="g.id" type="button" class="option" :class="{ on: garmentId === g.id }"
-                  :disabled="g.busy" :aria-pressed="garmentId === g.id" @click="garmentId = g.id">
+                  :disabled="g.busy" :aria-pressed="garmentId === g.id" @click="pickGarment(g.id)">
                   <i class="swatch" :style="{ background: g.color }"></i>
                   <span class="option-text"><b>{{ g.name }} <DemoTag v-if="g.demo" /></b><small>{{ g.meta }}</small></span>
                   <span class="tag">{{ g.busy ? '晾衣中' : '' }}</span>
@@ -78,7 +83,7 @@
             <dl class="summary">
               <div><dt>衣夾</dt><dd>{{ clip?.name }}</dd></div>
               <div><dt>衣物</dt><dd>{{ chosen?.name }}</dd></div>
-              <div><dt>{{ clip?.demo ? '預計乾燥' : '起始估計' }}</dt><dd>約 {{ minutesText(predicted) }}</dd></div>
+              <div><dt>{{ clip?.demo ? '預計乾燥' : '起始估計' }}</dt><dd>{{ predictedText }}</dd></div>
               <template v-if="clip?.demo">
                 <div><dt>乾燥程度 <DemoTag /></dt><dd>{{ dryness }}%（剩餘水分 {{ 100 - dryness }}%）</dd></div>
                 <div><dt>已晾時間 <DemoTag /></dt><dd>{{ demoElapsed ? `約 ${minutesText(demoElapsed)}` : '剛晾上去' }}</dd></div>
@@ -114,12 +119,13 @@ import { useRouter } from 'vue-router';
 import GarmentFigure from '../components/clothes/GarmentFigure.vue';
 import GarmentForm from '../components/clothes/GarmentForm.vue';
 import DemoTag from '../components/clothes/DemoTag.vue';
-import { SHAPES } from '../constants/garments';
+import { SHAPES, UNASSIGNED_GARMENT } from '../constants/garments';
 import { useTheme } from '../composables/useTheme';
 import AirboxSelect from '../components/clothes/AirboxSelect.vue';
 import { useClothesLive } from '../composables/useClothesData';
 import { useClothesMock, type GarmentDraft } from '../composables/useClothesMock';
 import { agoText, minutesText } from '../utils/format';
+import { roughMinutes } from '../utils/dryingDay';
 import { MODE_TEXT, garmentMode } from '../composables/usePrediction';
 import { useSettings } from '../composables/useSettings';
 import { randomSeed, tauForDryness } from '../utils/demoSensor';
@@ -134,6 +140,13 @@ const LABELS = ['選衣夾', '選衣物', '確認'];
 const step = ref(1);
 const clipId = ref<string | null>(null);
 const garmentId = ref<string | null>(null);
+// 不指定衣物: the first option and the default, for every clip (a real clip also starts sessions by itself).
+const unassigned = ref(true);
+// Clicking the chosen garment again un-chooses it: back to 不指定衣物.
+function pickGarment(id: string) {
+  if (garmentId.value === id) { garmentId.value = null; unassigned.value = true; return; }
+  garmentId.value = id; unassigned.value = false;
+}
 const creating = ref(false);
 const query = ref('');
 const draft = ref<GarmentDraft>({ name: '', style: 'tee', color: '#F2F1EC', material: '棉' });
@@ -151,7 +164,10 @@ const clip = computed(() => clipId.value ? mock.clipById(clipId.value) : undefin
 
 // A real clip only takes real garments and a demo clip only demo ones (the server enforces it too).
 const sameKind = computed(() => mock.state.garments.filter((g) => g.demo === (clip.value?.demo ?? false)));
-watch(clipId, () => { if (garmentId.value && !sameKind.value.some((g) => g.id === garmentId.value)) garmentId.value = null; });
+watch(clipId, () => {
+  if (garmentId.value && !sameKind.value.some((g) => g.id === garmentId.value)) garmentId.value = null;
+  if (!garmentId.value) unassigned.value = true;
+});
 const library = computed(() => {
   const q = query.value.trim();
   return sameKind.value
@@ -164,8 +180,11 @@ const library = computed(() => {
     .sort((a, b) => Number(a.busy) - Number(b.busy) || b.count - a.count);
 });
 
+// Shown for 不指定衣物 (same look as the overview's).
+const PLACEHOLDER = { id: '', name: UNASSIGNED_GARMENT, style: 'tee' as const, color: '#B8BCC2', material: '棉' as const };
 const chosen = computed(() => {
   if (creating.value) return { ...draft.value, name: draft.value.name.trim() || '新衣物' };
+  if (unassigned.value) return PLACEHOLDER;
   const g = garmentId.value ? mock.garmentById(garmentId.value) : undefined;
   return g ?? null;
 });
@@ -174,7 +193,18 @@ const mode = computed(() => {
   if (clip.value?.demo || creating.value || !garmentId.value || !settings.prediction_enabled) return null;
   return garmentMode(mock.garmentById(garmentId.value));
 });
-const predicted = computed(() => chosen.value ? mock.predictMinutes({ ...chosen.value, id: creating.value ? undefined : garmentId.value ?? undefined }) : 0);
+const noGarment = computed(() => unassigned.value && !creating.value);
+// Without a garment: the median of the real garments' dry records, nothing when there are too few.
+const predictedText = computed(() => {
+  if (noGarment.value && !clip.value?.demo) {
+    const rough = roughMinutes(mock.state.records.filter((r) => !r.demo && r.outcome === 'dry' && r.actualMin != null).map((r) => r.actualMin!));
+    return rough ? `約 ${minutesText(rough.mid)}` : '—';
+  }
+  return `約 ${minutesText(predicted.value)}`;
+});
+// A demo clip without a garment: the default material's estimate, the same the server stores for it.
+const predicted = computed(() => noGarment.value && clip.value?.demo ? mock.predictMinutes({ ...PLACEHOLDER, id: undefined })
+  : chosen.value && !noGarment.value ? mock.predictMinutes({ ...chosen.value, id: creating.value ? undefined : garmentId.value ?? undefined }) : 0);
 const caption = computed(() => {
   const c = clip.value ? `${clip.value.name} · ` : '';
   if (!chosen.value) return clip.value ? `${clip.value.name} · 尚未選擇衣物` : '尚未選擇衣夾';
@@ -184,7 +214,7 @@ const caption = computed(() => {
 // A new garment needs a name that no garment of the same kind (real or demo) already has.
 const draftTaken = computed(() => creating.value && mock.garmentNameTaken(draft.value.name, clip.value?.demo ?? false));
 const canNext = computed(() => (step.value === 1 && !!clip.value)
-  || (step.value === 2 && (creating.value ? draft.value.name.trim().length > 0 && !draftTaken.value : !!garmentId.value)));
+  || (step.value === 2 && (creating.value ? draft.value.name.trim().length > 0 && !draftTaken.value : unassigned.value || !!garmentId.value)));
 
 // Demo clips: how dry the garment already is. The session gets a fresh seed for its simulated
 // curves and starts as long ago as that seed's curve needs to reach this dryness.
@@ -196,8 +226,9 @@ const demoElapsed = computed(() => clip.value?.demo ? Math.round(tauForDryness(d
 const starting = ref(false);
 async function start() {
   if (!clipId.value || starting.value) return;
-  const target = creating.value ? { ...draft.value, name: draft.value.name.trim() } : garmentId.value ? { id: garmentId.value } : null;
-  if (!target) return;
+  const target = creating.value ? { ...draft.value, name: draft.value.name.trim() }
+    : garmentId.value ? { id: garmentId.value } : noGarment.value ? null : undefined;
+  if (target === undefined) return;
   starting.value = true;
   const demo = clip.value?.demo ? { seed: demoSeed.value, elapsed_min: Math.min(demoElapsed.value, 7 * 1440) } : undefined;
   const session = await mock.startSession(clipId.value, target, demo);
@@ -219,7 +250,8 @@ async function start() {
 .stage { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px 64px; }
 .preview { flex: 1 1 460px; min-width: 0; position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; container-type: inline-size; }
 /* A fifth of the garment width (60 of its 300 units), so the line always runs through the hanger hook. */
-.line { position: absolute; left: 0; top: 0; height: min(76px, 20cqw); }
+.line { position: absolute; left: 0; top: min(5.7px, 1.5cqw); height: min(76px, 20cqw); }  /* lowest point at ROPE_Y (27 of the garment's 300 wide) */
+.preview :deep(.garment) { position: relative; }  /* paints over the (positioned) line; GarmentFigure draws the piece through the hook */  /* behind; GarmentFigure (rope) draws it through the hook */
 .caption { color: var(--tx2); text-align: center; }
 .side { flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .card { display: flex; flex-direction: column; gap: 16px; padding: 28px; border-radius: 20px; border: 1px solid var(--bd); background: var(--bg); }
@@ -235,6 +267,7 @@ async function start() {
 .swatch { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--bd2); }
 .tag { font-size: 0.875rem; color: var(--tx2); }
 .library { display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
+.library > * { flex-shrink: 0; }  /* the list scrolls; an option is never squeezed (its second line would spill out) */
 .start { align-self: flex-start; }
 .demo-dry { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: 12px; border: 1px dashed var(--bd2); background: var(--sf); }
 .demo-dry-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

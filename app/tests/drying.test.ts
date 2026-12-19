@@ -54,7 +54,11 @@ describe('Drying body validation', () => {
       { seed: 1, elapsed_min: 5, start: 1 }, { seed: 2147483648, elapsed_min: 0 }]) {
       expect(status(() => parseStart({ clip_id: CLIP, garment_id: GARMENT, demo }))).toBe(400);
     }
-    for (const body of [{ clip_id: CLIP }, { clip_id: CLIP, garment_id: GARMENT, garment }, { garment_id: GARMENT },
+    // No garment = 未指定衣物 (real or demo).
+    expect(parseStart({ clip_id: CLIP })).toEqual({ clip_id: CLIP });
+    expect(parseStart({ clip_id: CLIP, demo: { seed: 42, elapsed_min: 30 } }))
+      .toEqual({ clip_id: CLIP, demo: { seed: 42, elapsed_min: 30 } });
+    for (const body of [{ clip_id: CLIP, garment_id: GARMENT, garment }, { garment_id: GARMENT },
       { clip_id: CLIP, garment: { name: 'x' } }, { clip_id: 'c1', garment_id: GARMENT }, { clip_id: CLIP, garment_id: 'g_1' }]) {
       expect(status(() => parseStart(body))).toBe(400);
     }

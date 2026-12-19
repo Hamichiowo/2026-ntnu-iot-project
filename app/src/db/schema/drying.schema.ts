@@ -180,7 +180,8 @@ export async function ensureCalibrationSchema(): Promise<void> {
 // db/migrations/016_dry_detection.sql. Needs clips and drying_sessions first.
 //   - A session the clip started itself has no garment until someone picks one, and so no baseline
 //     estimate (predicted_min) either; picking a garment while it dries adds one (swapGarment), a
-//     record keeps none. Only real sessions may lack a garment.
+//     record keeps none. Manual sessions (including demo ones) can also start without a garment;
+//     migration 018 drops drying_sessions_garment_real_only so demo sessions may lack one too.
 //   - stage1_at / stage2_at: when "almost dry" / "dry through" first held.
 //   - clips.auto_last_event_at: the hang the detection last acted on, so a session someone deletes
 //     is not created again from the same hang.
@@ -193,7 +194,7 @@ export async function ensureDetectionSchema(): Promise<void> {
   const sql = dbClient.sql;
   await sql`ALTER TABLE drying_sessions ALTER COLUMN garment_id DROP NOT NULL`;
   await sql`ALTER TABLE drying_sessions ALTER COLUMN predicted_min DROP NOT NULL`;
-  await addConstraint(sql, 'drying_sessions', 'drying_sessions_garment_real_only', 'CHECK (garment_id IS NOT NULL OR NOT is_demo)');
+  await sql`ALTER TABLE drying_sessions DROP CONSTRAINT IF EXISTS drying_sessions_garment_real_only`;
   await sql`ALTER TABLE drying_sessions ADD COLUMN IF NOT EXISTS stage1_at TIMESTAMPTZ`;
   await sql`ALTER TABLE drying_sessions ADD COLUMN IF NOT EXISTS stage2_at TIMESTAMPTZ`;
   await sql`ALTER TABLE clips ADD COLUMN IF NOT EXISTS auto_last_event_at TIMESTAMPTZ`;

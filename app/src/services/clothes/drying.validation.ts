@@ -82,7 +82,8 @@ export function parseClipPatch(body: unknown): ClipPatch {
 // demo (demo clips only): the seed of the simulated curves, and how long ago to start the session so
 // that the garment is already as dry as the person chose (the page works that out from the seed).
 export interface DemoStart { seed: number; elapsed_min: number }
-export type StartBody = ({ clip_id: string; garment_id: string } | { clip_id: string; garment: GarmentDraft }) & { demo?: DemoStart };
+// No garment at all = 未指定衣物, like a session the clip starts by itself.
+export type StartBody = ({ clip_id: string } | { clip_id: string; garment_id: string } | { clip_id: string; garment: GarmentDraft }) & { demo?: DemoStart };
 export function parseStart(body: unknown): StartBody {
   if (!isObject(body)) throw new HttpError(400, '內容必須是 JSON 物件');
   checkKeys(body, ['clip_id', 'garment_id', 'garment', 'demo']);
@@ -98,9 +99,10 @@ export function parseStart(body: unknown): StartBody {
     demo = { seed: d.seed as number, elapsed_min: d.elapsed_min as number };
   }
   const withDemo = <T extends object>(start: T) => (demo ? { ...start, demo } : start);
-  if ((body.garment_id === undefined) === (body.garment === undefined)) {
-    throw new HttpError(400, 'garment_id 與 garment 必須擇一提供');
+  if (body.garment_id !== undefined && body.garment !== undefined) {
+    throw new HttpError(400, 'garment_id 與 garment 最多只能提供一個');
   }
+  if (body.garment_id === undefined && body.garment === undefined) return withDemo({ clip_id: body.clip_id });
   if (body.garment_id !== undefined) {
     if (!isUuid(body.garment_id)) throw new HttpError(400, '欄位 garment_id 必須是衣物的 UUID');
     return withDemo({ clip_id: body.clip_id, garment_id: body.garment_id });

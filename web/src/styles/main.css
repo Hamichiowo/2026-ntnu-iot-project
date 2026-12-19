@@ -10,6 +10,13 @@
   --hdr: #0D1219;
   --sf: #10161E;
   --sf2: #161D27;
+  /* The same colours fully transparent: hover fades start from these, not from `transparent` (transparent
+     black), which some browsers (Safari) fade through dark grey, so a button looks like it flashes. */
+  --sf2-clear: rgb(22 29 39 / 0);
+  /* water blue, between the accent teal and a plain blue: the progress blocks and bars, the water in a garment,
+     the nav's current-page mark (also PALETTE.water in useTheme.ts) */
+  --water: var(--ac);
+  --bg-clear: rgb(11 15 20 / 0);
   --code: #080B0F;
   --bd: #1E2733;
   --bd2: #2A3646;
@@ -17,10 +24,10 @@
   --tx2: #C3CDD8;
   --mu: #8B98A8;
   --grid: #1C2530;
-  --ac: #5CE1E6;
-  --ac-tx: #A8F3F5;
-  --ac-soft: #0F2224;
-  --ac-bd: #1F3A3C;
+  --ac: #4AA6D4;  /* the site's one blue: links, status, bars, the water (--water) */
+  --ac-tx: #9FD0EC;
+  --ac-soft: #0F1D28;
+  --ac-bd: #1F3546;
   --wa: #FFB347;
   --wa-tx: #FFD08A;
   --wa-soft: #2A1F10;
@@ -45,6 +52,9 @@
   --hdr: #FFFFFF;
   --sf: #FFFFFF;
   --sf2: #F1F4F7;
+  --sf2-clear: rgb(241 244 247 / 0);
+  --water: var(--ac);
+  --bg-clear: rgb(243 245 248 / 0);
   --code: #F1F4F7;
   --bd: #DDE3EA;
   --bd2: #C5CEDA;
@@ -52,10 +62,10 @@
   --tx2: #3A4553;
   --mu: #5B6675;
   --grid: #E6EAF0;
-  --ac: #0B8F96;
-  --ac-tx: #077378;
-  --ac-soft: #E3F7F8;
-  --ac-bd: #B5E6E9;
+  --ac: #2A8FBE;
+  --ac-tx: #1B6E94;
+  --ac-soft: #E4F1F8;
+  --ac-bd: #B7D8EA;
   --wa: #E08600;
   --wa-tx: #8F5200;
   --wa-soft: #FFEFD6;
@@ -236,11 +246,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
   padding: 0 18px;
   border-radius: 10px;
   border: 1px solid var(--bd2);
-  background: transparent;
+  background: var(--sf2-clear);
   color: var(--tx);
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
 }
 
 .ui-btn:hover { background: var(--sf2); }

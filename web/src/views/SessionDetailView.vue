@@ -69,7 +69,7 @@
       <aside class="side-col">
         <section class="panel panel--sm">
           <h2>衣物</h2>
-          <p v-if="!detail.garment" class="ui-note ui-note--info">{{ UNASSIGNED_GARMENT }}：衣夾偵測到掛上濕衣服，自動開始了這次晾衣。選擇衣物後{{ ended ? '紀錄會算進那件衣物' : '會加上起始估計' }}。</p>
+          <p v-if="!detail.garment" class="ui-note ui-note--info">{{ UNASSIGNED_GARMENT }}：還沒指定是哪件衣物。選擇衣物後{{ ended ? '紀錄會算進那件衣物' : '會依這件衣物更新起始估計' }}。</p>
           <router-link v-else :to="`/garments/${detail.garmentId}`" class="garment-link">
             <i :style="{ background: detail.garment.color }"></i>
             <span><b>{{ detail.garment.name }}</b><small class="muted">{{ detail.garment.material }} · {{ SHAPES[detail.garment.style].label }}</small></span>

@@ -1,22 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 // Pure front-end module (no Vue), tested here because the web app has no test runner.
-import { airLevel, dayPart, emptyMood, errorRatios, etaRange, rainTitle, endOfDay, hourText, partOfDayText, rainToday, roughMinutes } from '../../web/src/utils/dryingDay';
+import { dayPart, errorRatios, etaRange, rainTitle, endOfDay, hourText, rainToday, roughMinutes } from '../../web/src/utils/dryingDay';
 
 const T = (s: string) => Date.parse(`${s}+08:00`);
 describe('dryingDay', () => {
-  it('air level by VPD', () => {
-    expect(airLevel(30, 50)).toBe(2);   // 2.12 kPa
-    expect(airLevel(22, 78)).toBe(1);   // 0.58 kPa
-    expect(airLevel(18, 90)).toBe(0);   // 0.21 kPa
-    expect(airLevel(25, 75)).toBe(1);   // 0.79 kPa
-    expect(airLevel(null, 50)).toBeNull();
-  });
-  it('moods', () => {
-    expect(emptyMood(30, 50, true)).toBe('bad');
-    expect(emptyMood(30, 50, false)).toBe('good');
-    expect(emptyMood(18, 90, false)).toBe('bad');
-    expect(emptyMood(null, 50, false)).toBeNull();
-  });
   it('rain today', () => {
     const now = T('2026-12-11T14:10:00');
     const slots = [
@@ -39,8 +26,6 @@ describe('dryingDay', () => {
     expect(dayPart(T('2026-12-11T06:00:00'))).toBe('dawn');
     expect(dayPart(T('2026-12-11T17:00:00'))).toBe('dusk');
     expect(dayPart(T('2026-12-11T22:00:00'))).toBe('night');
-    expect(partOfDayText(T('2026-12-11T17:30:00'), T('2026-12-11T10:00:00'))).toBe('傍晚');
-    expect(partOfDayText(T('2026-12-12T09:00:00'), T('2026-12-11T20:00:00'))).toBe('明天早上');
     expect(roughMinutes([100, 200])).toBeNull();
     expect(errorRatios([{ estimated: 100, actual: 90 }, { estimated: 100, actual: 120 }])).toBeNull();
     const ratios = errorRatios([0.8, 0.9, 1, 1.2, 1.4].map((k) => ({ estimated: 100, actual: 100 * k })))!;

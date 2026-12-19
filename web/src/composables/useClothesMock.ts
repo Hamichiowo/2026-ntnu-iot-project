@@ -169,7 +169,7 @@ const deleteGarment = (id: string) => attempt(() => dryingApi.deleteGarment(id))
 const updateRecord = (id: string, patch: RecordPatch) => attempt(() => dryingApi.updateRecord(id, patch));
 const deleteRecord = (id: string) => attempt(() => dryingApi.deleteRecord(id));
 const swapGarment = (sessionId: string, garmentId: string) => attempt(() => dryingApi.swapGarment(sessionId, garmentId));
-async function startSession(clipId: string, garment: { id: string } | GarmentDraft, demo?: { seed: number; elapsed_min: number }) {
+async function startSession(clipId: string, garment: { id: string } | GarmentDraft | null, demo?: { seed: number; elapsed_min: number }) {
   const session = await attempt(() => dryingApi.startSession(clipId, garment, demo));
   if (session) focus.value = session.id;
   return session;

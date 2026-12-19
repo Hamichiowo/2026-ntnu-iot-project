@@ -1,6 +1,6 @@
-// 開發者模式: everyone sees the home page (the overview), the pages it links to, and 設定; with it on,
-// the nav shows every page — devices, garments and records, weather, air history, the simple home
-// page — and demo data shows too. Kept per browser (localStorage), like the theme: it is a view
+// 開發者模式: everyone sees the home page (the overview), 衣物管理, 戶外天氣, the pages the overview links to,
+// and 設定; with it on, the nav also shows 設備狀況 and 空氣歷史, the developer-only pages open, and demo
+// data shows too. Kept per browser (localStorage), like the theme: it is a view
 // preference, not data, so it is not a server setting.
 import { ref, watch } from 'vue';
 
@@ -13,8 +13,10 @@ watch(devMode, (on) => { try { localStorage.setItem(KEY, on ? '1' : '0'); } catc
 /** Pages an ordinary user can open; everything else needs 開發者模式. */
 export const OPEN_ROUTES = new Set([
   'Home', 'Settings', 'Login',
-  // linked from the overview: manual start, choosing / adding a garment, the record, the clip, all records and devices, the weather
-  'StartFlow', 'GarmentDetail', 'SessionDetail', 'Sessions', 'ClipDetail', 'Devices', 'Weather',
+  // in the nav for everyone: garments (with their records) and the outdoor weather
+  'Garments', 'GarmentDetail', 'Sessions', 'SessionDetail', 'Weather',
+  // linked from the overview: manual start, the clip, devices
+  'StartFlow', 'ClipDetail', 'Devices',
 ]);
 
 export function useDevMode() {

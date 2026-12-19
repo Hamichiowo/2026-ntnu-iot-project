@@ -1,30 +1,7 @@
-// What the home page says about the day: how good the air is for drying (the kaomoji), when it may
-// rain, the time of day for the sky, and a rough drying time before there is a prediction.
-// Pure functions of the values they are given; the page (HomeView.vue) feeds them the live data.
+// What the overview says about the day: when it may rain, the time of day for the sky, the earliest /
+// latest around a drying time, and a rough drying time before there is a prediction.
+// Pure functions of the values they are given; the page (OverviewView.vue) feeds them the live data.
 import { DAY_MS, TAIPEI_MS, clock } from './format';
-
-export type Mood = 'good' | 'ok' | 'bad';
-export const KAOMOJI: Record<Mood, string> = { good: '(^o^)', ok: '(・・ )?', bad: '(－_－;)' };
-export const MOOD_LINE: Record<Mood, string> = { good: '今天很適合曬衣服', ok: '今天曬衣服還可以', bad: '今天不太適合曬衣服' };
-
-/** Vapour pressure deficit in kPa: how much more water the air can take (higher dries faster). */
-export function vpd(tempC: number, rh: number): number {
-  return 0.6108 * Math.exp((17.27 * tempC) / (tempC + 237.3)) * (1 - rh / 100);
-}
-/** 2 good (≥ 1.0 kPa), 1 ok (0.5–1.0), 0 bad (< 0.5); null without both values. */
-export function airLevel(tempC: number | null | undefined, rh: number | null | undefined): 0 | 1 | 2 | null {
-  if (tempC == null || rh == null) return null;
-  const d = vpd(tempC, rh);
-  return d >= 1 ? 2 : d >= 0.5 ? 1 : 0;
-}
-const MOODS: Mood[] = ['bad', 'ok', 'good'];
-
-/** Nothing hanging: the outdoor air only; rain now or coming up next makes it bad. */
-export function emptyMood(outT: number | null, outRh: number | null, rainSoon: boolean): Mood | null {
-  if (rainSoon) return 'bad';
-  const level = airLevel(outT, outRh);
-  return level === null ? null : MOODS[level];
-}
 
 // ----- rain
 /** A 3-hour forecast slot at or above this chance counts as 可能下雨. */
@@ -65,13 +42,6 @@ export function dayPart(t: number): DayPart {
   const h = ((t + TAIPEI_MS) % DAY_MS) / 3_600_000;
   return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 16.5 ? 'day' : h >= 16.5 && h < 18.5 ? 'dusk' : 'night';
 }
-/** A word for roughly when: 中午、下午、傍晚… (明天… when it is past today). */
-export function partOfDayText(t: number, now: number): string {
-  const h = ((t + TAIPEI_MS) % DAY_MS) / 3_600_000;
-  const word = h < 5 ? '半夜' : h < 11 ? '早上' : h < 13 ? '中午' : h < 16.5 ? '下午' : h < 18.5 ? '傍晚' : '晚上';
-  return t >= endOfDay(now) ? `明天${word}` : word;
-}
-
 // ----- earliest / latest around a drying time, from how far past estimates were off
 export interface ErrorRatios { low: number; high: number }
 /**
