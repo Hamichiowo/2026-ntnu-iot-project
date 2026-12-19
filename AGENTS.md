@@ -9,7 +9,7 @@ ESP32 智慧衣夾 → MQTT → 後端加上收到時間 → PostgreSQL → 網�
 - 已整合 #44／#46 的 QR 新增衣夾、天空總覽與未指定衣物手動晾衣；`/simple` 轉址至 `/`。
 - 保留 Android／Web 共用完整導覽，不使用開發者模式、localStorage 路由門檻或天空預覽選單；示範內容依伺服器 `demo_data`，寫入仍受帳號角色限制。
 - QR 新增衣夾不等於通知歸屬；推播歸屬仍由管理員指定。
-- LINE 使用每帳號 DB 加密 Token／Channel secret、獨立 webhook UUID 與一次性綁定碼；每 Bot 只綁一個網站帳號及一位 LINE 收件人。乾燥依衣夾通知歸屬；天氣區分適合、不適合及資料不足，後者不通知。不可在程式、日誌、Git 放 Token、Secret、replyToken 或訊息內容。
+- LINE 共用「智慧衣夾」Bot：管理員設定 DB 加密 Token／Secret，全站單一 webhook；每帳號透過一次性綁定碼綁定一位 LINE 收件人，同一 LINE 收件人不能跨帳號重複綁定。一般使用者不提供或取得 Bot 憑證。乾燥依衣夾通知歸屬；天氣區分適合、不適合及資料不足，後者不通知。不可在程式、日誌、Git 放 Token、Secret、replyToken 或訊息內容。
 
 ## 架構
 

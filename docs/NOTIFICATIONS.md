@@ -41,11 +41,11 @@
 
 ## LINE Bot Token
 
-「設定 → LINE Bot」保存 Messaging API 的 Channel access token，每帳號一列。更新會取代舊值，刪除只影響本人。
+「設定 → LINE 通知」讓各帳號綁定自己的收件人。管理員在共用 Bot 設定保存全站唯一的 Messaging API 憑證。
 
 - API 不接受呼叫者指定其他 `user_id`，不回傳已儲存的 Token。
-- DB 使用 AES-256-GCM，AAD 綁定帳號 ID；網站不把 Token 寫入 localStorage。
-- 1.0.2 起可設定加密 Channel secret、專屬 webhook 與一次性收件人綁定，實際傳送 LINE 通知。步驟見 [LINE-NOTIFICATIONS.md](LINE-NOTIFICATIONS.md)。
+- DB 使用 AES-256-GCM，AAD 區分共用 Token 與 Secret 用途；舊個人憑證仍綁定帳號 ID。網站不把 Token 寫入 localStorage。
+- 現已改為共用「智慧衣夾」Bot，憑證僅由管理員設定，一般使用者透過一次性碼綁定自己的收件人。舊個人 Token 資料只保留供遷移／回復。步驟見 [LINE-NOTIFICATIONS.md](LINE-NOTIFICATIONS.md)。
 - App 1.0.2 與 LINE 共用乾燥／適合及不適合晾衣文字；舊 App 仍顯示通用提醒，請更新 APK。
 
 ## 伺服器設定與保留資料

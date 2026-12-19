@@ -1,49 +1,52 @@
-# 每帳號 LINE 通知與自有網域
+# 共用「智慧衣夾」LINE Bot
 
-Web 和 Android WebView 共用設定與 API。每個帳號沿用 `user_line_bot_tokens` 的唯一加密 Token，另儲存加密 Channel secret、獨立 webhook UUID 和一位綁定收件人。每個 LINE Bot 僅能對應一個網站帳號；不能讓不同帳號共用同一個 Bot。
+所有帳號（包括 viewer）加入同一個 Bot，各自綁定自己的 LINE 收件人與通知偏好。一般使用者不需 Token／Secret。Android 1.0.2 的 WebView 與網站共用此設定畫面，無須重裝 APK。
 
-App **1.0.2** 與 LINE 使用同一份後端通知文字，三種事件均相同；各通道依自己的授權／開關發送，並非保證同時到達。這裡的手機通知是 FCM App 推播，不是電信 SMS。
+## 使用者設定
 
-## 設定
+1. 登入自己的網站／App 帳號，進入「系統設定 → LINE 通知」。
+2. 按「加入 LINE Bot 好友」。
+3. 按「產生 10 分鐘綁定碼」，在 Bot 的一對一聊天室傳送完整 `綁定 …` 指令。
+4. 收到確認後按「重新整理 LINE 狀態」，儲存通知偏好，再按「傳送 LINE 測試通知」。
 
-1. 在網站／App「系統設定 → LINE Bot」儲存自己的 Messaging API Channel access token。
-2. 填入同一 Channel 的 32 碼 Channel secret，按「驗證 Token 並儲存 Secret」。
-3. 按「設定並驗證 Webhook」。後端會使用該帳號 Token 設定 LINE endpoint，並要求 LINE 發送簽章驗證請求。
-4. 在 LINE Developers 開啟 **Use webhook**；關閉官方帳號原本的自動回應，避免重複回覆。
-5. 將自己的 Bot 加為好友，在設定頁產生綁定碼，於一對一聊天傳送完整的 `綁定 …` 指令。碼 10 分鐘到期，只能使用一次，勿分享。綁定成功會回覆確認。
-6. 回設定頁按「重新整理 LINE 狀態」，選擇通知偏好，再傳送測試通知確認實際收訊。
+綁定碼只能使用一次，30 秒內不能重發，勿分享。一個 LINE 帳號只能綁一個網站帳號；切換前先登入原網站帳號解除綁定。群組／聊天室不能綁定。解除或封鎖只影響自己的連線，不影響其他人。
 
-Token 不包含收件人的 LINE ID，不能只憑 Token 推斷本人；因此綁定步驟不可省略。群組／聊天室不接受綁定，也不發送帳號通知。
+## 管理員設定
 
-## 部署與 Tunnel
+只有 administrator 看得到「管理員：共用 LINE Bot 設定」，後端亦限制所有憑證管理操作。
 
-在 VM `.env` 設定 `LINE_PUBLIC_ORIGIN=https://iot-web.hamichi.tw`，保留既有 `LINE_BOT_TOKEN_ENCRYPTION_KEY`，不要更換既有加密金鑰。
+1. 在該區填入同一 Messaging API Channel 的 access token 與 secret，按「儲存共用 Bot」。
+2. 按「設定並驗證共用 Webhook」。
+3. 在 LINE Developers 開啟 **Use webhook**，並關閉不需要的自動回應。
 
-既有 Tunnel 可指向 VM 的 `http://127.0.0.1:8088`；Tunnel 在其他主機時使用 `http://192.168.1.116:8088`。不需 ngrok，不需公開後端 3000 或另開 Flask 服務。
+Bot 顯示名稱與好友連結來自 LINE `/v2/bot/info`。官方帳號實際名稱需在 LINE Official Account Manager 修改；系統設定 Bot 時讀取平台名稱。
 
-每帳號網址：`https://iot-web.hamichi.tw/api/v1/integrations/line/webhook/<專屬 UUID>`。
-此 POST 路徑由 LINE 原始請求本文的 HMAC-SHA256 簽章驗證，其他帳號 API 仍要求 Session／CSRF。Tunnel／WAF 必須讓 LINE 到達此路徑，不能加互動登入頁或 CAPTCHA。
+更新同一 Bot 的憑證保留收件人，但取消待發佇列／綁定碼，並需重新驗證 webhook；更換不同 Bot 時清除所有舊收件人，因為 LINE user ID 為 Channel／Provider 範圍資料。
+
+## 部署與遷移
+
+- `line_shared_bot` 單列保存加密憑證及全站 webhook UUID，使用獨立的加密用途標記；`user_line_connections` 保存每個網站帳號的收件人與偏好。
+- `028_shared_line_bot.sql` 只變更 schema，不自行選用某個使用者的 Token。遷移需明確執行 `migrateSharedLineBot(administratorUserId)`，將指定管理員原設定重新加密到共用表。
+- 遷移沿用原 webhook UUID，保留同一 Bot 的既有收件人；舊憑證資料保留加密狀態供回復，但新發送流程不再讀取它。
+- VM 保持 `LINE_PUBLIC_ORIGIN=https://iot-web.hamichi.tw` 與既有 `LINE_BOT_TOKEN_ENCRYPTION_KEY`。
+- Tunnel 維持指向 `http://127.0.0.1:8088`；全站只用一個 `/api/v1/integrations/line/webhook/<UUID>`。
+- Webhook 依原始本文驗證簽章與 Bot destination，綁定帳號從伺服器保存的碼雜湊決定，不能由前端任意指定 user ID 或 LINE ID。
 
 ## 通知規則
 
-- **衣物已乾**：真實衣夾的 stage2 事件、晾衣尚未結束，且管理員已在本次晾衣開始前指定通知歸屬給該帳號。未綁定、未認領、示範、已移除衣夾均不發送。不補發綁定／啟用前的乾燥事件。
-- **適合晾衣**：台北時間 08:00–18:00，最新有效氣溫／濕度與近一小時雨量符合既有乾燥條件，且接下來連續三小時預報低降雨機率。
-- **不適合晾衣**：相同資料完整性與時段要求下，觀測降雨、預報降雨機率高，或乾燥條件不足。
-- 資料過期、缺漏、預報失敗、夜間為「不判斷」，不能當成不適合。天氣各類每日最多一則；排入後仍重查目前判斷與偏好。
-- LINE 與 App FCM 的開關獨立。LINE 綁定持續至停用、解除、封鎖 Bot、更換 Token 或帳號停用；不依賴瀏覽器 Session 持續在線。
+- App 與 LINE 共用三種文字：衣物已乾、適合晾衣、不適合晾衣。各通道仍有獨立開關與授權，不保證同時到達。
+- 已乾通知只發給管理員指定的衣夾擁有者，且歸屬需早於該次晾衣開始；未指定、示範、移除、已結束或綁定前的事件不補發。
+- 天氣僅台北時間 08:00–18:00，資料與未來三小時預報完整有效才判斷；各類每日最多一次，缺漏／過期／夜間不當成不適合。
+- 發送交易重新檢查帳號、共用 Bot、個人綁定、偏好與衣夾歸屬；鎖住相關資料直到最多 5 秒的 provider 提交。
+- 共用 Bot 憑證變更與綁定在 DB 鎖下序列化，避免佇列寄給重綁後的新收件人；相同 LINE ID 的並行綁定最多一個成功。
+- LINE 使用穩定 `X-Line-Retry-Key`；2xx 或帶 accepted-request header 的 409 代表平台接受，不代表使用者已讀。401／403 停用該連線，其他帳號的綁定不會被解除。
 
-## 保護與重試
+## VM 測試工具
 
-- 簽章驗證在 JSON 解析前進行；驗證目的 Bot ID，收件人由 LINE 的已簽章一對一事件取得，不接受瀏覽器提交任意 LINE ID。
-- 綁定碼為 128-bit 隨機值，DB 只存雜湊、到期時間；30 秒內不能重複產生。
-- Token／Secret 不回傳前端、不放 localStorage、不寫日誌；LINE 原文與 replyToken 不寫日誌。
-- 更換 Token 會刪除舊連線及其待發佇列；重新設定 Secret 亦重設綁定。移除衣夾清除通知歸屬，重新掃 QR 不會復活舊收件人。
-- 發送前在交易內重查帳號、綁定、偏好及衣夾歸屬，持鎖至最多 5 秒的 provider 提交。乾燥佇列最長 2 小時、天氣 15 分鐘，最多 5 次嘗試。
-- Push 使用穩定 UUID `X-Line-Retry-Key`；只有 2xx 或帶 `x-line-accepted-request-id` 的 409 算接受。不宣稱手機必定收到或 exactly-once；已被 LINE 接受的訊息不能撤回。
-- LINE 訊息額度與好友／封鎖狀態仍由 LINE 平台決定。401／403 會停用該連線並顯示錯誤碼。
+```sh
+sudo /opt/ntnu-iot-tools/send-message --user NTNU --check
+sudo /opt/ntnu-iot-tools/send-message --user NTNU --message '智慧衣夾通知測試'
+sudo /opt/ntnu-iot-tools/send-message --user demo-viewer --channel line --message '展示帳號通知測試'
+```
 
-## 驗證
-
-- `bun test`：簽章原始位元組、大小限制、回覆去重、push retry key、天氣三態。
-- `TEST_DATABASE_URL` 與 `DATABASE_URL` 必須同指一次性 qa/test DB，執行 `bun test tests/line-delivery-db.test.ts tests/line-bot-db.test.ts tests/auth-db.test.ts`。認證測試含固定帳號名稱，每輪使用新 DB。
-- `app/tests/line-ui.browser.mjs`：隔離 QA 站台的實際登入／手機版面；LINE provider 回應明確使用模擬，不能當成實際送達證明。
+預設 `both`：任一通道未就緒則不排入。指定 `line` 或 `app` 可個別測試；工具只對指定網站帳號發送，不群發。`sent` 仍須由使用者確認收訊。

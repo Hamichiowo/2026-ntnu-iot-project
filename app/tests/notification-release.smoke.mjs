@@ -129,6 +129,15 @@ try {
   await card.getByRole('switch', { name: '啟用此帳號的通知', exact: true }).check();
   await card.getByLabel('自己的衣物已乾', { exact: true }).uncheck();
   await card.getByLabel('適合／不適合戶外晾衣', { exact: true }).uncheck();
+  await page.getByRole('heading',{name:'LINE 帳號綁定與通知',exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Channel access token',{exact:true}).count(),0);
+  assert.equal(await page.getByText('管理員：共用 LINE Bot 設定',{exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'產生 10 分鐘綁定碼',exact:true}).isEnabled(),true);
+  const lineMetadata=await page.evaluate(async()=> (await fetch('/api/v1/auth/line-connection')).json());
+  assert.equal(lineMetadata.connection.bot_name,'智慧衣夾');
+  assert.equal(lineMetadata.connection.bound,false);
+  assert(!JSON.stringify(lineMetadata).includes('encrypted'));
+  results.push('signed App shows shared 智慧衣夾 binding UI and no credentials for viewer');
   await card.getByRole('button', { name: '儲存通知偏好', exact: true }).click();
   await card.getByText('通知偏好已儲存。', { exact: true }).waitFor();
   await card.getByRole('button', { name: '啟用這支裝置', exact: true }).click();

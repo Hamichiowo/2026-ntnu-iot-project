@@ -11,10 +11,10 @@ afterEach(() => {
 });
 function fixture() {
   process.env.LINE_BOT_TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
-  return { userId: 42, encryptedToken: encryptSecret('synthetic-test-token', 'LINE_BOT_TOKEN_ENCRYPTION_KEY','line-bot-token:user:42'),
+  return { userId: 42, encryptedToken: encryptSecret('synthetic-test-token', 'LINE_BOT_TOKEN_ENCRYPTION_KEY','line-shared-bot:token'),
     recipient:'U'+'a'.repeat(32),retryKey:crypto.randomUUID(),kind:'dry',label:'自己的衣夾' };
 }
-it('sends the account token and recipient with a stable LINE retry key', async () => {
+it('sends the shared bot token and account recipient with a stable LINE retry key', async () => {
   const job=fixture();
   mocked=spyOn(globalThis,'fetch').mockImplementation((async (url: string | Request | URL,options?: RequestInit) => {
     expect(String(url)).toBe('https://api.line.me/v2/bot/message/push');

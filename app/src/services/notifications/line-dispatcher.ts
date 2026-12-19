@@ -1,5 +1,5 @@
 import { enqueueLineDry, submitNextLine, type LineSubmission, type LineResult } from '../../db/repositories/line-delivery.repo';
-import { decryptLineToken } from '../integrations/line-account.service';
+import { decryptSharedLineToken } from '../integrations/line-account.service';
 import { secretKeyConfigured } from '../../lib/secret-storage';
 import { notificationText } from './messages';
 
@@ -7,7 +7,7 @@ export function lineNotificationText(job: Pick<LineSubmission, 'kind' | 'label' 
   return job.messageText ?? notificationText(job.kind);
 }
 export async function sendLineNotification(job: LineSubmission): Promise<LineResult> {
-  const token = decryptLineToken(job.userId, job.encryptedToken);
+  const token = decryptSharedLineToken(job.encryptedToken);
   try {
     const response = await fetch('https://api.line.me/v2/bot/message/push', {
       method: 'POST', headers: {

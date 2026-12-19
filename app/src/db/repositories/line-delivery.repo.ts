@@ -41,7 +41,7 @@ export async function submitNextLine(submit: (job: LineSubmission) => Promise<Li
   return sql.begin(async (tx: typeof sql) => {
     await tx`SET LOCAL lock_timeout='5s'`;
     const users = await tx`SELECT id FROM users WHERE id=${candidate.user_id} AND NOT disabled FOR SHARE`;
-    const tokens = await tx`SELECT token_encrypted FROM user_line_bot_tokens WHERE user_id=${candidate.user_id} FOR SHARE`;
+    const tokens = await tx`SELECT token_encrypted FROM line_shared_bot WHERE singleton=1 AND webhook_verified_at IS NOT NULL FOR SHARE`;
     const connections = await tx`SELECT * FROM user_line_connections WHERE id=${candidate.connection_id}::uuid FOR UPDATE`;
     if (!connections.length) return true;
     const connection = connections[0];

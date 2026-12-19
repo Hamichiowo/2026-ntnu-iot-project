@@ -1,65 +1,70 @@
 import { requireSql } from '../client';
-import { HttpError, mapConstraint } from '../../lib/errors';
+import { HttpError } from '../../lib/errors';
 
 export async function lineConnectionMetadata(userId: number) {
-  const rows = await requireSql()`SELECT id,bot_name,recipient_id IS NOT NULL AS bound,bound_at,
-    webhook_verified_at,enabled,dry_enabled,weather_enabled,last_error FROM user_line_connections WHERE user_id=${userId}`;
+  const rows = await requireSql()`SELECT c.id,b.bot_name,b.basic_id,c.recipient_id IS NOT NULL AS bound,c.bound_at,
+    b.webhook_verified_at,COALESCE(c.enabled,false) AS enabled,COALESCE(c.dry_enabled,true) AS dry_enabled,
+    COALESCE(c.weather_enabled,true) AS weather_enabled,c.last_error
+    FROM line_shared_bot b LEFT JOIN user_line_connections c ON c.user_id=${userId} WHERE b.singleton=1`;
   return rows[0] ?? null;
 }
-export async function lineAccountToken(userId: number) {
-  const rows = await requireSql()`SELECT token_encrypted FROM user_line_bot_tokens WHERE user_id=${userId}`;
-  if (!rows.length) throw new HttpError(409, '請先儲存這個帳號的 LINE Token');
-  return Buffer.from(rows[0].token_encrypted);
-}
-export async function saveLineConnection(userId: number, expectedToken: Buffer, botId: string, botName: string, encryptedSecret: Buffer) {
-  const sql = requireSql();
-  try {
-    return await sql.begin(async (tx: typeof sql) => {
-      const token = await tx`SELECT user_id FROM user_line_bot_tokens WHERE user_id=${userId} AND token_encrypted=${expectedToken} FOR UPDATE`;
-      if (!token.length) throw new HttpError(409, 'Token 已變更，請重新設定');
-      await tx`DELETE FROM user_line_connections WHERE user_id=${userId}`;
-      const rows = await tx`INSERT INTO user_line_connections(user_id,bot_id,bot_name,secret_encrypted)
-        VALUES(${userId},${botId},${botName},${encryptedSecret}) RETURNING id`;
-      return String(rows[0].id);
-    });
-  } catch (error) { mapConstraint(error, '這個 LINE Bot 已由其他帳號設定；每個帳號需使用自己的 Bot'); }
-}
 export async function issueLineBinding(userId: number, hash: string) {
-  const rows = await requireSql()`UPDATE user_line_connections SET binding_hash=${hash},
-    binding_expires_at=clock_timestamp()+interval '10 minutes',binding_issued_at=clock_timestamp()
-    WHERE user_id=${userId} AND webhook_verified_at IS NOT NULL
-      AND (binding_issued_at IS NULL OR binding_issued_at<clock_timestamp()-interval '30 seconds')
-    RETURNING binding_expires_at`;
-  if (!rows.length) throw new HttpError(409, '請先驗證 webhook，或等候 30 秒後再產生綁定碼');
-  return rows[0].binding_expires_at;
+  const sql = requireSql();
+  return sql.begin(async (tx: typeof sql) => {
+    const users = await tx`SELECT id FROM users WHERE id=${userId} AND NOT disabled FOR SHARE`;
+    const bots = await tx`SELECT * FROM line_shared_bot WHERE singleton=1 AND webhook_verified_at IS NOT NULL FOR SHARE`;
+    if (!users.length || !bots.length) throw new HttpError(409, '請管理員先設定並驗證共用 LINE Bot');
+    const bot=bots[0];
+    await tx`INSERT INTO user_line_connections(user_id,bot_id,bot_name,secret_encrypted)
+      VALUES(${userId},${bot.bot_id},${bot.bot_name},${Buffer.alloc(0)}) ON CONFLICT(user_id) DO NOTHING`;
+    const rows = await tx`UPDATE user_line_connections SET binding_hash=${hash},
+      binding_expires_at=clock_timestamp()+interval '10 minutes',binding_issued_at=clock_timestamp()
+      WHERE user_id=${userId} AND (binding_issued_at IS NULL OR binding_issued_at<clock_timestamp()-interval '30 seconds')
+      RETURNING binding_expires_at`;
+    if (!rows.length) throw new HttpError(409, '請等候 30 秒後再產生綁定碼');
+    return rows[0].binding_expires_at;
+  });
 }
 export async function lineWebhookConnection(id: string) {
-  const rows = await requireSql()`SELECT c.*,t.token_encrypted FROM user_line_connections c
-    JOIN user_line_bot_tokens t ON t.user_id=c.user_id JOIN users u ON u.id=c.user_id
-    WHERE c.id=${id}::uuid AND NOT u.disabled`;
+  const rows = await requireSql()`SELECT * FROM line_shared_bot WHERE id=${id}::uuid`;
   return rows[0] ?? null;
 }
 export async function verifyLineConnection(id: string) {
-  await requireSql()`UPDATE user_line_connections SET webhook_verified_at=clock_timestamp() WHERE id=${id}::uuid`;
+  const sql=requireSql();
+  await sql.begin(async (tx: typeof sql) => {
+    const bots=await tx`UPDATE line_shared_bot SET webhook_verified_at=clock_timestamp() WHERE id=${id}::uuid RETURNING id`;
+    if (bots.length) await tx`UPDATE user_line_connections SET webhook_verified_at=clock_timestamp()`;
+  });
 }
-export async function bindLineRecipient(id: string, hash: string, recipient: string) {
+export async function bindLineRecipient(botId: string, hash: string, recipient: string) {
   const sql = requireSql();
   return sql.begin(async (tx: typeof sql) => {
+    const candidates=await tx`SELECT user_id FROM user_line_connections WHERE binding_hash=${hash}`;
+    if (!candidates.length) return false;
+    const users=await tx`SELECT id FROM users WHERE id=${candidates[0].user_id} AND NOT disabled FOR SHARE`;
+    // Serialize recipient binding and shared credential changes under this singleton.
+    const bots=await tx`SELECT id FROM line_shared_bot WHERE id=${botId}::uuid AND webhook_verified_at IS NOT NULL FOR UPDATE`;
+    if (!users.length || !bots.length) return false;
+    const duplicate=await tx`SELECT id FROM user_line_connections WHERE recipient_id=${recipient} AND user_id<>${users[0].id}`;
+    if (duplicate.length) return false;
     const rows = await tx`UPDATE user_line_connections SET recipient_id=${recipient},bound_at=clock_timestamp(),
-      binding_hash=NULL,binding_expires_at=NULL,enabled=true,enabled_since=clock_timestamp(),last_error=NULL
-      WHERE id=${id}::uuid AND binding_hash=${hash} AND binding_expires_at>clock_timestamp()
-      AND webhook_verified_at IS NOT NULL RETURNING user_id`;
+      binding_hash=NULL,binding_expires_at=NULL,enabled=true,enabled_since=clock_timestamp(),last_error=NULL,
+      webhook_verified_at=clock_timestamp()
+      WHERE user_id=${users[0].id} AND binding_hash=${hash} AND binding_expires_at>clock_timestamp() RETURNING id`;
     if (!rows.length) return false;
-    await tx`UPDATE line_notification_outbox SET status='cancelled' WHERE connection_id=${id}::uuid AND status='pending'`;
+    await tx`UPDATE line_notification_outbox SET status='cancelled' WHERE connection_id=${rows[0].id}::uuid AND status='pending'`;
     return true;
   });
 }
-export async function unbindLineRecipient(id: string, recipient: string) {
+export async function unbindLineRecipient(botId: string, recipient: string) {
   const sql = requireSql();
   await sql.begin(async (tx: typeof sql) => {
+    const bots=await tx`SELECT id FROM line_shared_bot WHERE id=${botId}::uuid FOR SHARE`;
+    if (!bots.length) return;
     const rows = await tx`UPDATE user_line_connections SET recipient_id=NULL,bound_at=NULL,enabled=false,
-      binding_hash=NULL,binding_expires_at=NULL WHERE id=${id}::uuid AND recipient_id=${recipient} RETURNING id`;
-    if (rows.length) await tx`UPDATE line_notification_outbox SET status='cancelled' WHERE connection_id=${id}::uuid AND status='pending'`;
+      binding_hash=NULL,binding_expires_at=NULL WHERE recipient_id=${recipient} RETURNING id`;
+    for (const row of rows) await tx`UPDATE line_notification_outbox SET status='cancelled'
+      WHERE connection_id=${row.id}::uuid AND status='pending'`;
   });
 }
 export async function setLinePreferences(userId: number, enabled: boolean, dry: boolean, weather: boolean) {
@@ -79,6 +84,8 @@ export async function disconnectLine(userId: number) {
 export async function enqueueLineTest(userId: number) {
   const sql = requireSql();
   await sql.begin(async (tx: typeof sql) => {
+    const bots=await tx`SELECT id FROM line_shared_bot WHERE singleton=1 AND webhook_verified_at IS NOT NULL FOR SHARE`;
+    if (!bots.length) throw new HttpError(409, '共用 LINE Bot 尚未驗證');
     const rows = await tx`SELECT id FROM user_line_connections WHERE user_id=${userId} AND enabled AND recipient_id IS NOT NULL FOR UPDATE`;
     if (!rows.length) throw new HttpError(409, '請先綁定並啟用 LINE 通知');
     const recent = await tx`SELECT id FROM auth_audit_log WHERE user_id=${userId}

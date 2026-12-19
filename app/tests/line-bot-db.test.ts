@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test';
 import { randomBytes } from 'node:crypto';
 import { createApp } from '../src/app';
 import { dbClient } from '../src/db/client';
@@ -33,7 +33,7 @@ function request(actor: Actor | null, method = 'GET', body?: unknown, csrf = tru
 async function configured(actor: Actor): Promise<boolean> {
   const response = await request(actor);
   expect(response.status).toBe(200);
-  return (await response.json() as { settings: { configured: boolean } }).settings.configured;
+  return Boolean((await response.json() as { bot: unknown }).bot);
 }
 integration('LINE token and notification account boundaries', () => {
   let admin: Actor, viewer: Actor;
@@ -70,22 +70,36 @@ integration('LINE token and notification account boundaries', () => {
   });
   it('replaces the same row and never returns or stores plaintext', async () => {
     const first = randomBytes(32).toString('base64'), second = randomBytes(32).toString('base64');
-    expect((await request(admin, 'PUT', { token: first })).status).toBe(200);
-    expect((await request(admin, 'PUT', { token: second })).status).toBe(200);
-    const rows = await dbClient.sql`SELECT token_encrypted FROM user_line_bot_tokens WHERE user_id=${admin.id}`;
+    const mock=spyOn(globalThis,'fetch').mockImplementation((async (_url: string | Request | URL,_options?: RequestInit)=>
+      new Response(JSON.stringify({userId:'U'+'c'.repeat(32),displayName:'智慧衣夾',basicId:'@test'}))) as typeof fetch);
+    try {
+      expect((await request(admin, 'PUT', { token: first,secret:'a'.repeat(32) })).status).toBe(200);
+      expect((await request(admin, 'PUT', { token: second,secret:'a'.repeat(32) })).status).toBe(200);
+    } finally {mock.mockRestore();}
+    const rows = await dbClient.sql`SELECT token_encrypted FROM line_shared_bot`;
     expect(rows.length).toBe(1);
     expect(Buffer.from(rows[0].token_encrypted).includes(Buffer.from(second))).toBe(false);
     const response = await request(admin); const text = await response.text();
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(text.includes(first)).toBe(false); expect(text.includes(second)).toBe(false);
-    expect(Object.keys(JSON.parse(text).settings).sort()).toEqual(['configured', 'updated_at']);
-    expect(await configured(viewer)).toBe(false);
+    expect(text.includes('token_encrypted')).toBe(false);
+    expect(text.includes('secret_encrypted')).toBe(false);
+    expect((await request(viewer)).status).toBe(403);
   });
-  it('lets a viewer manage only its own token and delete it', async () => {
-    expect((await request(viewer, 'PUT', { token: randomBytes(32).toString('base64') })).status).toBe(200);
-    expect((await request(viewer, 'DELETE')).status).toBe(200);
-    expect(await configured(viewer)).toBe(false);
+  it('denies a viewer all shared credential management while allowing personal binding', async () => {
+    expect((await request(viewer, 'PUT', { token: randomBytes(32).toString('base64') })).status).toBe(403);
+    expect((await request(viewer, 'DELETE')).status).toBe(403);
     expect(await configured(admin)).toBe(true);
+    const response=await app.request('/api/v1/auth/line-connection',{headers:{Cookie:viewer.cookie}});
+    expect(response.status).toBe(200);
+    const text=await response.text();
+    expect(text.includes('token_encrypted')).toBe(false);
+    expect(text.includes('secret_encrypted')).toBe(false);
+    await dbClient.sql`UPDATE line_shared_bot SET webhook_verified_at=now()`;
+    const code=await app.request('/api/v1/auth/line-connection/binding-code',{method:'POST',
+      headers:{Cookie:viewer.cookie,'X-CSRF-Token':viewer.csrf}});
+    expect(code.status).toBe(200);
+    expect((await app.request('/api/v1/auth/line-connection/binding-code',{method:'POST',headers:{Cookie:viewer.cookie}})).status).toBe(403);
   });
   it('restricts ownership changes to administrators with CSRF and isolates delivery by owner', async () => {
     const sql = dbClient.sql;
